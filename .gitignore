@@ -39,6 +39,12 @@ __pycache__/
 *-journal
 
 # Local experiments and credentials
+# License files and private-key material must not enter Git.
+*.lic
+*.pem
+*.key
+/Licensing/*.bin
+/Licensing/*.db
 /Exploration/QR_announce_test/
 /Exploration/Printer/*.exe
 **/token.json
