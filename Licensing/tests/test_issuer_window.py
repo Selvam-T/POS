@@ -57,6 +57,40 @@ class GuiTests(unittest.TestCase):
             warning.assert_called_once()
         self.assertFalse(list(self.root.glob('*.lic')))
 
+    def test_trial_picker_blocks_dates_before_today_utc(self):
+        with patch.object(gui, '_utc_today', return_value=QDate(2026, 11, 28)):
+            self.window.kind.setCurrentText('TRIAL')
+            self.window.expiry.setDate(QDate(2026, 11, 27))
+            self.assertEqual(self.window.expiry.date(), QDate(2026, 11, 28))
+
+    def test_trial_is_rechecked_if_utc_day_changes(self):
+        self.window.customer.setText('Test')
+        self.window.machine.setText(MACHINE)
+        self.window.registry.setText(str(self.root / 'registry.db'))
+        self.window.private.setText(str(self.private))
+        self.window.kind.setCurrentText('TRIAL')
+        self.window.expiry.setDate(QDate(2099, 12, 30))
+        with patch.object(gui, '_utc_today', return_value=QDate(2099, 12, 31)), \
+             patch.object(gui.QMessageBox, 'warning') as warning, \
+             patch.object(self.window, '_password') as password:
+            self.window.issue_license()
+            warning.assert_called_once()
+            password.assert_not_called()
+        self.assertFalse(list(self.root.glob('*.lic')))
+
+    def test_unicode_customer_name_is_accepted(self):
+        self.window.customer.setText('தமிழ் கடை')
+        self.window.machine.setText(MACHINE)
+        self.window.registry.setText(str(self.root / 'registry.db'))
+        self.window.private.setText(str(self.private))
+        with patch.object(self.window, '_password', return_value='test-passphrase-only'), \
+             patch.object(issuer, 'CUSTOMER_KEYS', self.root), \
+             patch.object(gui.QMessageBox, 'information'), \
+             patch.object(gui.QMessageBox, 'warning') as warning:
+            self.window.issue_license()
+            warning.assert_not_called()
+        self.assertEqual(json.loads(next(self.root.glob('*.lic')).read_text(encoding='utf-8'))['customer_name'], 'தமிழ் கடை')
+
     def test_navigation_starts_on_key_generation_and_tracks_page(self):
         self.assertEqual(self.window.pages.currentIndex(), 0)
         self.assertTrue(self.window.key_button.isChecked())
@@ -89,6 +123,23 @@ class GuiTests(unittest.TestCase):
             self.assertEqual(self.window.verify_result.text(), '')
             self.window.check_license()
             self.assertTrue(self.window.verify_result.text().startswith('UNKNOWN_KEY:'))
+
+    def test_check_license_accepts_legacy_key_id(self):
+        registry = self.root / 'registry.db'
+        license_id = issuer.issue(registry, self.private, 'test-passphrase-only',
+                                  customer='Test', machine_id=MACHINE, license_type='PERPETUAL',
+                                  expires_at=None, key_id='test-key')
+        license_file = self.root / 'legacy.lic'
+        issuer.export_license(registry, license_id, license_file)
+        self.window.verify_license_path.setText(str(license_file))
+        self.window.verify_public_path.setText(str(self.public))
+        self.window.verify_key_id.setText('test-key')
+        actual_validate = issuer.validate_license_file
+        with patch.object(issuer, 'validate_license_file',
+                          side_effect=lambda path, keys: actual_validate(
+                              path, keys, machine_id_factory=lambda **_: MachineIdResult(Status.OK, MACHINE))):
+            self.window.check_license()
+        self.assertTrue(self.window.verify_result.text().startswith('VALID:'))
 
     def test_generate_key_pair_in_licensing_folder(self):
         directory = self.root / 'Licensing'

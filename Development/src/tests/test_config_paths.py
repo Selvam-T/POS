@@ -22,6 +22,7 @@ def test_development_path_layout(tmp_path):
     assert layout['app_dir'] == os.path.abspath(str(project_dir))
     assert layout['client_root'] == os.path.abspath(str(client_root))
     assert layout['db_dir'] == os.path.abspath(str(client_root / 'db'))
+    assert layout['license_dir'] == os.path.abspath(str(client_root / 'license'))
     assert layout['assets_dir'] == os.path.abspath(str(project_dir / 'assets'))
 
 
@@ -39,6 +40,7 @@ def test_packaged_path_layout(tmp_path):
     assert layout['app_dir'] == os.path.abspath(str(app_dir))
     assert layout['client_root'] == os.path.abspath(str(tmp_path))
     assert layout['db_dir'] == os.path.abspath(str(tmp_path / 'db'))
+    assert layout['license_dir'] == os.path.abspath(str(tmp_path / 'license'))
     assert layout['logs_dir'] == os.path.abspath(str(tmp_path / 'live_logs'))
     assert layout['backups_dir'] == os.path.abspath(str(tmp_path / 'backups'))
     assert layout['data_dir'] == os.path.abspath(str(tmp_path / 'runtime_data'))

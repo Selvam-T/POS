@@ -32,6 +32,7 @@ def _resolve_path_layout(module_file=None, executable=None, frozen=None):
         'logs_dir': os.path.join(client_root, 'live_logs'),
         'backups_dir': os.path.join(client_root, 'backups'),
         'data_dir': os.path.join(client_root, 'runtime_data'),
+        'license_dir': os.path.join(client_root, 'license'),
     }
 
 
@@ -47,6 +48,11 @@ DB_DIR = _PATHS['db_dir']
 LOGS_DIR = _PATHS['logs_dir']
 BACKUPS_DIR = _PATHS['backups_dir']
 DATA_DIR = _PATHS['data_dir']
+
+# License storage is writable and stays outside the application bundle.
+LICENSE_DIR = _PATHS['license_dir']
+LICENSE_FILENAME = 'license.lic'
+LICENSE_PATH = os.path.join(LICENSE_DIR, LICENSE_FILENAME)
 
 DATABASE_FILENAME = 'Anumani.db'
 LOGIN_LOGO_FILENAME = 'anumani_logo.png'

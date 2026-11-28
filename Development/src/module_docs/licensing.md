@@ -2,7 +2,7 @@
 
 ## Purpose and current status
 
-SelvamPOS uses machine-bound, signed licenses. The client generates a machine ID and validates a license; the developer approves customers and issues licenses. Machine ID generation, standalone license validation, and the developer issuer are implemented. The startup gate, activation dialog, and production public key are not yet in place. The existing build-wide trial gate remains active.
+SelvamPOS uses machine-bound, signed licenses. The client generates a machine ID and validates a license; the developer approves customers and issues licenses. Machine ID generation, standalone license validation, the activation dialog, and the developer issuer are implemented. The startup gate and production public key are not yet in place. The existing build-wide trial gate remains active.
 
 Developer approval is the manual decision to issue a license after reviewing the customer and machine ID. A machine ID alone does not prove a customer's identity. Client validation checks the signed license, dates, and current machine; it does not make the approval decision or contain the developer's private key.
 
@@ -44,7 +44,7 @@ Ed25519 is the selected algorithm. Changing it requires coordinated issuer, clie
 | `UNSUPPORTED_SCHEMA` | The license format version is unsupported. |
 | `IO_ERROR` | The license file could not be read. |
 
-The validator returns the first applicable status. Customer-facing messages are planned for the activation dialog.
+The validator returns the first applicable status. The activation dialog translates failures into customer-facing error messages.
 
 ## Developer issuer
 
@@ -64,13 +64,29 @@ Choose **Generate key pair**, enter a name such as `test`, and supply and confir
 
 Choose **Issue license**, enter the customer name and machine ID, select `PERPETUAL` or `TRIAL`, and select the private key and registry database. The registry may be the default `Licensing/registry.db`, another `.db` directly in `Licensing/`, or a file outside the repository; the tool creates it on first issuance if it does not exist. A trial's **Valid through** date is in UTC and remains valid through that calendar date; expiry is the following midnight UTC. Enter the private-key passphrase when prompted. The issuer derives the key ID from the public key and generates the issue time and license ID; customer information is not read from `config.py`.
 
-The interface exports the license to `Licensing/Customer_keys/`, using a sanitized customer name and the computer's local date and time, for example `anumani_27112026063411.lic` (day, month, year, hour, minute, second). If that name already exists, a numeric suffix is added. The interface displays the resulting path and will not overwrite an existing file. License files are ignored by Git but still need appropriate access controls. The planned customer import will validate the selected `.lic` file and save it as `license.lic` regardless of its original filename.
+The interface exports the license to `Licensing/Customer_keys/`, using a sanitized customer name and the computer's local date and time, for example `anumani_27112026063411.lic` (day, month, year, hour, minute, second). If that name already exists, a numeric suffix is added. The interface displays the resulting path and will not overwrite an existing file. License files are ignored by Git but still need appropriate access controls. Customer import validates the selected `.lic` file and saves it as `license.lic` regardless of its original filename.
 
 The registry retains prior customer and machine information. The interface currently requires re-entering those details for a new license; the command-line interface also supports reuse and recovery of a recorded license. Reissuing does not revoke an earlier license.
 
 Choose **Check license** to select a license and its trusted public `.bin` key and check the signature, dates, and machine ID on the computer running the tool. A machine mismatch on the developer's computer does not establish a problem on the customer's computer. The key ID is derived automatically for keys issued by the window; enter the original key ID for older licenses that used a manually selected ID. This check does not modify the license or contact the customer.
 
+### Reviewing a replacement request
+
+1. Verify the requester and find the customer's original issuance record in the registry, or inspect a securely retained copy of the original `.lic`. The issuer window does not yet provide a customer search screen; use an appropriate SQLite viewer for the registry if needed, without modifying its records.
+2. Compare the original signed `machine_id` with the current ID provided by the customer. If they match, investigate the issue and, where appropriate, re-export the original license. If they differ, ask what changed and review supporting information before issuing a replacement.
+3. Record the reason and approval for any replacement in your support process, and retain the original record. A replacement license may use the new ID; it does not deactivate the old offline license.
+
+An ID difference does not prove dishonesty: motherboard or virtual-machine changes can alter it. Nor can an offline ID prove that the original machine is no longer in use. Photos or a remote support session may help investigate, but cannot guarantee exclusive use. An online activation service would be needed for stronger central control.
+
+**Example: editing a license for another computer.** A customer copies a working `.lic` from computer A to computer B, obtains B's machine ID, and replaces the `machine_id` field in the copied file. This does not activate B: the original Ed25519 signature covers A's machine ID and all other license fields. Changing that ID invalidates the signature, so validation rejects the edited file before it can replace an existing license. Creating a valid signature for B requires the developer's private key and a newly issued license. Local application code can still be patched, so this is a practical deterrent rather than absolute protection.
+
+## Activation dialog and storage
+
+`Development/src/modules/licensing/activation_dialog.py` displays the machine ID and lets the customer copy an activation request and select a `.lic` file. Validation and storage failures are displayed as errors. A successful import closes the dialog without a success message. The standalone dialog accepts an explicitly supplied mapping of trusted public keys; no production key is embedded yet.
+
+`Development/src/modules/licensing/storage.py` reads a size-limited candidate and validates it before writing. It writes the verified bytes to a temporary file in the license directory and atomically replaces `license.lic`; an invalid candidate or failed save leaves the previous license intact. The original filename is not used for the saved file. `config.py` resolves the destination as `Development/license/license.lic` in development or `<installation root>/license/license.lic` in production, alongside `app/`.
+
 ## Planned integration
 
-The activation dialog will safely import licenses into `Development/license/license.lic` in development or `<installation root>/license/license.lic` in production, alongside `app/`. A later startup gate will validate licenses before the existing login and replace the build-wide trial gate. A new perpetual license can replace an expired trial without reinstalling the application. Customer databases, runtime files, and backups must be preserved.
+A later startup gate will validate licenses before the existing login and replace the build-wide trial gate. A new perpetual license can replace an expired trial without reinstalling the application. Customer databases, runtime files, and backups must be preserved.
 
