@@ -5,7 +5,8 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from PyQt5.QtCore import QDate, QDateTime, Qt
+from PyQt5.QtCore import QDate, QDateTime, QPoint, Qt
+from PyQt5.QtGui import QColor, QPainter, QPolygon
 from PyQt5.QtWidgets import (
     QApplication, QButtonGroup, QComboBox, QDateEdit, QFileDialog, QFormLayout,
     QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMessageBox,
@@ -14,13 +15,12 @@ from PyQt5.QtWidgets import (
 
 import issuer
 
-STYLESHEET_PATH = Path(__file__).resolve().with_name('issuer_style.css')
+STYLESHEET_PATH = Path(__file__).resolve().with_name('issuer_style.qss')
 
 
 def _load_stylesheet():
     if STYLESHEET_PATH.is_file():
-        arrow_path = STYLESHEET_PATH.with_name('dropdown_arrow.svg').as_posix()
-        return STYLESHEET_PATH.read_text(encoding='utf-8').replace('__DROPDOWN_ARROW__', arrow_path)
+        return STYLESHEET_PATH.read_text(encoding='utf-8')
     return ''
 
 
@@ -28,10 +28,35 @@ def _utc_today():
     return QDateTime.currentDateTimeUtc().date()
 
 
+def _draw_dropdown_arrow(widget):
+    """Draw a small arrow inside the right edge without an image asset."""
+    painter = QPainter(widget)
+    painter.setRenderHint(QPainter.Antialiasing)
+    painter.setPen(Qt.NoPen)
+    painter.setBrush(QColor('#1b5e20') if widget.isEnabled() else QColor('#94a3b8'))
+    x = widget.width() - 18
+    y = widget.height() // 2
+    painter.drawPolygon(QPolygon([QPoint(x - 5, y - 2), QPoint(x + 5, y - 2), QPoint(x, y + 3)]))
+    painter.end()
+
+
+class ArrowComboBox(QComboBox):
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        _draw_dropdown_arrow(self)
+
+
+class ArrowDateEdit(QDateEdit):
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        _draw_dropdown_arrow(self)
+
+
 class IssuerWindow(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle('SelvamPOS License Issuer')
+        self.setObjectName('issuerWindow')
         self.resize(940, 660)
         self.setMinimumSize(820, 620)
         self.setStyleSheet(_load_stylesheet())
@@ -114,6 +139,13 @@ class IssuerWindow(QWidget):
         widget.setFixedHeight(40)
         return widget
 
+    def _add_close_button(self, row):
+        button = QPushButton('Close')
+        button.setObjectName('closeButton')
+        button.setCursor(Qt.PointingHandCursor)
+        button.clicked.connect(self.close)
+        row.addWidget(button)
+
     def _key_page(self):
         page = QWidget()
         outer = QVBoxLayout(page)
@@ -145,6 +177,7 @@ class IssuerWindow(QWidget):
         self.generate_key_action.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.generate_key_action.clicked.connect(self.generate_key)
         action_row.addWidget(self.generate_key_action)
+        self._add_close_button(action_row)
         layout.addLayout(action_row)
 
         outer.addWidget(card)
@@ -166,13 +199,15 @@ class IssuerWindow(QWidget):
         self.customer.setPlaceholderText('Customer or business name')
         self.machine = self._prepare_field(QLineEdit())
         self.machine.setPlaceholderText('Target machine identifier')
-        self.kind = self._prepare_field(QComboBox())
+        self.kind = self._prepare_field(ArrowComboBox())
         self.kind.addItems(['PERPETUAL', 'TRIAL'])
-        self.expiry = self._prepare_field(QDateEdit(_utc_today().addDays(30)))
+        self.expiry = self._prepare_field(ArrowDateEdit(_utc_today().addDays(30)))
         self.expiry.setMinimumDate(_utc_today())
         self.expiry.setMaximumDate(QDate(9999, 12, 30))
         self.expiry.setCalendarPopup(True)
         self.expiry.setDisplayFormat('yyyy-MM-dd')
+        self.expiry.setMinimumWidth(200)
+        self.expiry.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.expiry_label = self._field_label('Valid through (UTC):')
         self.registry = self._prepare_field(QLineEdit(str(issuer.ROOT / 'Licensing' / 'registry.db')))
         self.private = self._prepare_field(QLineEdit())
@@ -201,6 +236,7 @@ class IssuerWindow(QWidget):
         self.issue_action.setCursor(Qt.PointingHandCursor)
         self.issue_action.clicked.connect(self.issue_license)
         action_row.addWidget(self.issue_action)
+        self._add_close_button(action_row)
         layout.addLayout(action_row)
 
         self.kind.currentTextChanged.connect(self._show_expiry)
@@ -256,6 +292,7 @@ class IssuerWindow(QWidget):
         self.verify_action.setCursor(Qt.PointingHandCursor)
         self.verify_action.clicked.connect(self.check_license)
         action_row.addWidget(self.verify_action)
+        self._add_close_button(action_row)
         layout.addLayout(action_row)
 
         outer.addWidget(card)
@@ -439,20 +476,18 @@ class IssuerWindow(QWidget):
         try:
             customer, machine = self.customer.text().strip(), self.machine.text().strip()
             registry, private = self.registry.text().strip(), self.private.text().strip()
-            if not all((customer, machine, registry, private)):
-                first_missing = next(
-                    widget for widget, value in (
-                        (self.customer, customer),
-                        (self.machine, machine),
-                        (self.registry, registry),
-                        (self.private, private),
-                    )
-                    if not value
-                )
+            missing = [(label, widget) for label, widget, value in (
+                ('Customer name', self.customer, customer),
+                ('Machine ID', self.machine, machine),
+                ('Registry', self.registry, registry),
+                ('Private key', self.private, private),
+            ) if not value]
+            if missing:
+                message = '\n'.join(f'{label} is missing.' for label, _ in missing)
                 self._warn_field(
-                    first_missing,
+                    missing[0][1],
                     'Missing information',
-                    'Enter a customer, machine ID, registry and private key.'
+                    message
                 )
                 return
             if len(customer) > 256:

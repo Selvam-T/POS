@@ -1,0 +1,74 @@
+QDialog#activationDialog {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #4caf50, stop:0.5 #66bb6a, stop:1 #81c784);
+    font-family: Arial, sans-serif;
+    font-size: 14px;
+    color: #1b5e20;
+}
+QFrame#activationCard {
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+QLabel#activationTitle {
+    background-color: transparent;
+    color: #ffffff;
+    font-size: 22px;
+    font-weight: 700;
+}
+QLabel#activationInstruction, QLabel#activationFieldLabel {
+    background-color: transparent;
+    color: #64748b;
+    font-size: 13px;
+}
+QLabel#activationFieldLabel {
+    color: #334155;
+    font-weight: 600;
+}
+QLineEdit#activationMachineId {
+    background-color: #ffffff;
+    color: #0f172a;
+    border: 1px solid #bdc3c7;
+    border-radius: 8px;
+    padding: 6px 12px;
+    min-height: 24px;
+    selection-background-color: #a5d6a7;
+    selection-color: #0f172a;
+}
+QLabel#activationError {
+    background-color: transparent;
+    color: #a21c1c;
+    font-size: 13px;
+}
+QPushButton#activationPrimary, QPushButton#activationSecondary, QPushButton#activationClose {
+    font-family: Arial, sans-serif;
+    border-radius: 8px;
+    padding: 9px 20px;
+    font-size: 14px;
+    font-weight: 600;
+    min-height: 24px;
+}
+QPushButton#activationPrimary {
+    background-color: #2e7d32;
+    color: #ffffff;
+    border: 1px solid #1b5e20;
+}
+QPushButton#activationPrimary:hover { background-color: #256528; }
+QPushButton#activationPrimary:pressed { background-color: #1b4d1e; }
+QPushButton#activationSecondary {
+    background-color: #ffffff;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+}
+QPushButton#activationSecondary:hover { background-color: #f1f5f9; }
+QPushButton#activationClose {
+    background-color: #e2e8f0;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+}
+QPushButton#activationClose:hover { background-color: #cbd5e1; }
+QPushButton#activationSecondary:disabled, QPushButton#activationPrimary:disabled {
+    color: #94a3b8;
+    background-color: #f1f5f9;
+    border-color: #e2e8f0;
+}

@@ -59,6 +59,22 @@ constraints, and behavior.
 
 ## Core Workflows
 
+### Startup and activation
+
+`main.py` delegates startup to the controller. It loads the configured trusted
+public keys and validates the saved machine-bound license before showing login.
+If the license is missing or invalid, the activation dialog lets the customer
+copy a machine ID and import a developer-issued `.lic` file. The imported file
+is validated and stored as `license/license.lic`, then checked again before
+login. A dismissed dialog or unsuccessful validation leaves the POS closed.
+After successful credential validation, the application loads the product
+cache and creates the POS window. A temporary scanner guard protects login.
+
+The client requires a provisioned Ed25519 public key and matching key ID; the
+private signing key and issuer registry remain with the developer. See
+[licensing](../../Development/src/module_docs/licensing.md) for provisioning,
+storage paths, and the import workflow.
+
 ### Product lookup and sale entry
 
 At startup, the application loads product data into its in-memory cache. A

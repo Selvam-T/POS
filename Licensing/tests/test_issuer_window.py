@@ -9,7 +9,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from PyQt5.QtCore import QDate
-from PyQt5.QtWidgets import QApplication
+from PyQt5.QtWidgets import QApplication, QPushButton
 
 import issuer_window as gui
 import issuer
@@ -54,8 +54,26 @@ class GuiTests(unittest.TestCase):
     def test_missing_inputs_do_not_issue(self):
         with patch.object(gui.QMessageBox, 'warning') as warning:
             self.window.issue_license()
-            warning.assert_called_once()
+            warning.assert_called_once_with(self.window, 'Missing information',
+                                            'Customer name is missing.\nMachine ID is missing.\nPrivate key is missing.')
         self.assertFalse(list(self.root.glob('*.lic')))
+
+    def test_only_missing_machine_is_named(self):
+        self.window.customer.setText('Test')
+        self.window.private.setText(str(self.private))
+        with patch.object(gui.QMessageBox, 'warning') as warning:
+            self.window.issue_license()
+        warning.assert_called_once_with(self.window, 'Missing information', 'Machine ID is missing.')
+
+    def test_each_page_close_button_closes_window(self):
+        for index in range(self.window.pages.count()):
+            with self.subTest(page=index):
+                self.window.pages.setCurrentIndex(index)
+                self.window.show()
+                button = self.window.pages.widget(index).findChild(QPushButton, 'closeButton')
+                self.assertIsNotNone(button)
+                button.click()
+                self.assertFalse(self.window.isVisible())
 
     def test_trial_picker_blocks_dates_before_today_utc(self):
         with patch.object(gui, '_utc_today', return_value=QDate(2026, 11, 28)):

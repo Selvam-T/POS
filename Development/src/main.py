@@ -1308,97 +1308,81 @@ def main():
 
     app = QApplication(sys.argv)
     load_qss(app)
+    # Activation and login may close before the main window exists.
+    app.setQuitOnLastWindowClosed(False)
 
     cache_load_failed = False
+    database_failed = False
 
-    try:
-        from modules.db_operation.sqlite_runtime import get_db_path
-        get_db_path()
-    except FileNotFoundError as exc:
+    def login_after_license():
+        nonlocal database_failed
         try:
-            from modules.ui_utils.error_logger import log_error_message
-            log_error_message(f"Startup database validation failed: {exc}")
-        except Exception:
-            pass
-        QMessageBox.critical(
-            None,
-            'Database Not Found',
-            f'{exc}\n\nThe application will close.',
-        )
-        return 1
+            from modules.db_operation.sqlite_runtime import get_db_path
+            get_db_path()
+        except FileNotFoundError as exc:
+            database_failed = True
+            try:
+                from modules.ui_utils.error_logger import log_error_message
+                log_error_message(f"Startup database validation failed: {exc}")
+            except Exception:
+                pass
+            QMessageBox.critical(None, 'Database Not Found', f'{exc}\n\nThe application will close.')
+            return None
+        from modules.runtime.login_guard import login_with_scanner_guard
+        return login_with_scanner_guard(app)
 
-    # Load product cache once at startup so name/code lookups and completers
-    # can rely on in-memory PRODUCT_CACHE during runtime.
-    try:
-        from modules.db_operation import load_product_cache
-        load_product_cache()
-    except Exception as e:
-        cache_load_failed = True
+    def create_pos_window(login_user):
+        nonlocal cache_load_failed
+        # Product data and the POS window are initialized only after authentication.
         try:
-            from modules.ui_utils.error_logger import log_error_message
-            log_error_message(f"Failed to load PRODUCT_CACHE: {e}")
-        except Exception:
-            pass
-
-    # Build main window first so BarcodeManager event filter is installed
-    # before opening login; this prevents scanner text leakage into login inputs.
-    window = MainLoader()
-
-    from modules.runtime.trial import is_trial_expired, trial_expired_message
-    from modules.sales.login import launch_login_dialog
-    # config.LOGIN_ON follows PRODUCTION_MODE; only development bypasses login.
-    try:
-        if not bool(getattr(config, 'LOGIN_ON', True)):
-            if is_trial_expired():
-                QMessageBox.warning(None, 'Trial Expired', trial_expired_message())
-                login_user = None
-            else:
-                login_user = {
-                    'user_id': 1,
-                    'username': 'Developer',
-                    'is_admin': True,
-                }
-        else:
-            window.dialog_wrapper._show_overlay()
-            window.dialog_wrapper._block_scanner()
-            login_user = launch_login_dialog(None, return_user=True)
-            window.dialog_wrapper._hide_overlay()
-            window.dialog_wrapper._unblock_scanner()
-    except Exception:
-        # Fallback to normal login on any unexpected error reading config
-        window.dialog_wrapper._show_overlay()
-        window.dialog_wrapper._block_scanner()
-        login_user = launch_login_dialog(None, return_user=True)
-        window.dialog_wrapper._hide_overlay()
-        window.dialog_wrapper._unblock_scanner()
-
-    if login_user is not None:
-        try:
-            uid = login_user.get('user_id')
-            window.current_user_id = int(uid) if uid is not None else None
-        except Exception:
-            window.current_user_id = None
-        window.current_username = str(login_user.get('username') or '')
-        window.current_is_admin = bool(login_user.get('is_admin'))
+            from modules.db_operation import load_product_cache
+            load_product_cache()
+        except Exception as exc:
+            cache_load_failed = True
+            try:
+                from modules.ui_utils.error_logger import log_error_message
+                log_error_message(f"Failed to load PRODUCT_CACHE: {exc}")
+            except Exception:
+                pass
+        window = MainLoader()
+        window.current_user_id = login_user['user_id']
+        window.current_username = login_user['username']
+        window.current_is_admin = login_user['is_admin']
         try:
             window.status_footer.set_username(window.current_username)
         except Exception:
             pass
-        # Show the main window first so any subsequent dialogs use the
-        # dialog wrapper overlay (modal over main window) like normal UI flows.
-        try:
-            window.showMaximized()
-            window.raise_()
-            window.activateWindow()
-        except Exception:
-            pass
+        return window
 
-        # Enforce persistent must-change-password flag: if set for this user,
-        # open the admin dialog in forced-change mode once the window geometry settles.
+    from modules.runtime.startup_controller import StartupController, StartupStatus
+    result = StartupController(login_after_license, create_pos_window).run()
+    if result.status != StartupStatus.READY:
+        if result.status not in (StartupStatus.ACTIVATION_CANCELLED, StartupStatus.LOGIN_CANCELLED):
+            messages = {
+                StartupStatus.KEY_CONFIGURATION_ERROR: 'License verification is not configured. Please contact SelvamPOS support.',
+                StartupStatus.LICENSE_REJECTED: 'The saved license could not be verified. Please contact SelvamPOS support.',
+                StartupStatus.LICENSE_CHECK_ERROR: 'The license could not be checked. Please contact SelvamPOS support.',
+                StartupStatus.ACTIVATION_ERROR: 'Activation could not be opened. Please contact SelvamPOS support.',
+                StartupStatus.LOGIN_ERROR: 'Login could not be completed. Please contact SelvamPOS support.',
+                StartupStatus.WINDOW_ERROR: 'The POS could not be opened. Please contact SelvamPOS support.',
+            }
+            QMessageBox.critical(None, 'Startup Error', messages.get(result.status, 'The application could not start.'))
+        return 1 if database_failed or result.status not in (StartupStatus.ACTIVATION_CANCELLED, StartupStatus.LOGIN_CANCELLED) else 0
+
+    window = result.window
+    try:
+        window.showMaximized()
+        window.raise_()
+        window.activateWindow()
+        app.setQuitOnLastWindowClosed(True)
+    except Exception:
+        QMessageBox.critical(None, 'Startup Error', 'The POS could not be displayed. Please contact SelvamPOS support.')
+        return 1
+
+    if window is not None:
         try:
             from modules.db_operation.users_repo import get_must_change_password
             if window.current_user_id is not None and get_must_change_password(int(window.current_user_id)):
-                # Only allow admin users to perform the forced update via admin dialog.
                 if bool(window.current_is_admin):
                     def _open_forced_admin():
                         window.dialog_wrapper.open_dialog_scanner_blocked(
@@ -1408,13 +1392,9 @@ def main():
                             is_admin=True,
                             force_change=True,
                         )
-
-                    # Defer dialog open to ensure main window has final size,
-                    # so dialog ratio sizing is accurate.
                     QTimer.singleShot(150, _open_forced_admin)
         except Exception:
             pass
-        # If cache load failed earlier, surface it once the status bar exists.
         if cache_load_failed:
             report_to_statusbar(
                 window,
@@ -1422,9 +1402,8 @@ def main():
                 is_error=True,
                 duration=config.MAIN_STATUS_LONG_DURATION_MS,
             )
-        sys.exit(app.exec_())
-    else:
-        sys.exit(0)
+        return app.exec_()
+    return 1
 
 
 if __name__ == '__main__':

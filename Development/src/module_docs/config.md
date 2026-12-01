@@ -60,13 +60,10 @@ This file centralizes key configuration values for the POS application. It is im
 ## Development / Production Switchboard
 These flags are grouped together in `config.py` so development and production behavior can be reviewed from one place.
 
-`PRODUCTION_MODE` is the mode switch: `False` for development, `True` for production. It determines login and the defaults for printer output, cash drawer activation, and customer display mode. Hardware and display overrides can change those defaults without changing login requirements. Restart the application after changing it. Trial, weighing fallback, and scanner diagnostics remain independent.
+`PRODUCTION_MODE` is the mode switch: `False` for development, `True` for production. It determines the defaults for printer output, cash drawer activation, and customer display mode. Hardware and display overrides can change those defaults. Restart the application after changing it. Weighing fallback and scanner diagnostics remain independent.
 
 - Login and access:
-  - `LOGIN_ON`: Derived from `PRODUCTION_MODE`. `False` bypasses login for development; `True` requires authentication.
-  - The development bypass identity is defined directly in `main.py`: user ID `1`, username `Developer`, administrator access `True`. It is used only when `LOGIN_ON` is `False` and the trial has not expired. When `LOGIN_ON` is `True`, the login dialog supplies the authenticated identity and permissions.
-- Trial build gate:
-  - `TRIAL_BUILD_ENABLED`: Enables trial expiry enforcement for trial executables.
+  - A valid license and username/password authentication are required before opening the POS.
 - Vegetable scale fallback:
   - `VEG_KG_MANUAL_GRAMS_FALLBACK`: Enables manual whole-gram entry for KG vegetables when scale hardware is unavailable.
 - Printer and cash drawer:
@@ -99,12 +96,11 @@ These flags are grouped together in `config.py` so development and production be
   destination under `~/POS_Exports/Error_Log`.
 - `SCANNER_UI_SUPPRESS_SECONDS`: Enter/Return suppression window used by `BarcodeManager` after scanner-fast activity.
 
-## Trial Build Flags
-- `TRIAL_BUILD_ENABLED`: Enables trial expiry enforcement.
-- `TRIAL_EXPIRY_DATE`: Last UTC date on which login is allowed.
-- `TRIAL_EXPIRED_MESSAGE`: Message shown when a trial build is expired or clock rollback is detected.
+## License settings
+- `LICENSE_DIR`, `LICENSE_FILENAME`, `LICENSE_PATH`: Writable license location outside the application bundle.
+- `LICENSE_EXPIRED_MESSAGE`: Message displayed by the activation dialog for an expired license.
 
-See `module_docs/trial_build.md`.
+Startup uses the configured trusted public keys to validate the saved license before login.
 
 ## App Data Directory
 - `APPDATA_DIR`: External `<CLIENT ROOT>/runtime_data/json` folder for writable JSON-based settings (for example, `vegetables.json`).

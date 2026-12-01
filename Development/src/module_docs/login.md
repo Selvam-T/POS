@@ -1,7 +1,7 @@
 # Login Dialog Controller Documentation
 
 ## Overview
-When `config.LOGIN_ON` is `True` (derived from `PRODUCTION_MODE`), the login dialog is the first UI shown on application startup. It blocks access to the main window until login is successful. When `LOGIN_ON` is `False`, `main.py` bypasses the dialog using its local development identity: user ID `1`, username `Developer`, administrator access `True`. Trial expiry still blocks this bypass.
+After license validation, the login dialog requires a username and password before the main window is created. A temporary barcode manager protects login inputs while the dialog is open; a barcode is not required for login. Login is required in both development and production modes.
 
 ## Implementation
 - UI file: `ui/login.ui`
@@ -9,15 +9,15 @@ When `config.LOGIN_ON` is `True` (derived from `PRODUCTION_MODE`), the login dia
 - Controls: `loginComboBox` (username), `loginPassLineEdit` (password), `loginStatusLabel` (status/error), optional `customCloseBtn` for the frameless titlebar
 - Submit flow: there is no `OK` button. Pressing Enter while focused on the password field triggers validation; on success the dialog returns Accepted and the main window launches. On failure the dialog remains open, the error is shown in `loginStatusLabel`, and the password text is selected for easy correction.
 - Cancel/close: if present, `customCloseBtn` or window reject closes the dialog (Rejected).
-- Trial builds: when `config.TRIAL_BUILD_ENABLED` is `True`, the login dialog blocks authentication after `config.TRIAL_EXPIRY_DATE` or when UTC clock rollback is detected. The configured trial-expired message is shown in `loginStatusLabel`.
 
 Forced-change UX notes:
 - When the Admin dialog is opened in forced-change mode, the dialog disables tab switching, disables Cancel and title-bar Close, and prevents programmatic `reject()` so the user cannot dismiss the dialog without successfully updating the password. On successful update the Admin controller clears the `must_change_password` flag in the DB.
 - The `staff` user (`uid == 2`) remains excluded from forced-change; the "Forgot" flow for staff continues to instruct users to contact admin and does not set the flag.
 
 ## Entry Point Logic
-- In `main.py`, the login dialog is launched before the main window.
-- Only if login is successful, the main window is shown.
+- `main.py` delegates to the startup controller, which validates the license before invoking login.
+- `modules/runtime/login_guard.py` installs the temporary scanner guard for the login dialog and cleans it up when the dialog closes.
+- The main window is created and shown only after successful authentication. Closing login leaves the POS closed.
 
 Forced password-change integration:
 - The login "Forgot" flow for the admin (`uid == 1`) now not only generates a temporary password (via `generate_temporary_password_for_user`) but also sets a persistent `must_change_password` flag in the users table using `users_repo.set_must_change_password(uid, True)`. This ensures the admin will be required to change the temporary password on next login.

@@ -17,7 +17,7 @@ database-schema reference; see `System Documentation.md` for those topics.
 
 `Development/requirements.txt` is the authoritative dependency manifest. It
 currently declares PyQt5, pynput, lxml, jsbeautifier, python-escpos, openpyxl,
-xlwt, qrcode, and Pillow. Use `Python Environment.md` for the canonical
+xlwt, qrcode, Pillow, and cryptography. Use `Python Environment.md` for the canonical
 environment setup, verification steps, and production-build cautions.
 
 ## Source Layout
@@ -25,6 +25,9 @@ environment setup, verification steps, and production-build cautions.
 | Location | Responsibility |
 |---|---|
 | `Development/src/main.py` | Application entry point and top-level UI composition. |
+| `Development/src/modules/runtime/startup_controller.py` | License, login, and POS window startup sequence. |
+| `Development/src/modules/licensing/` | Machine ID, signed-license validation, trusted public keys, and activation. |
+| `Licensing/` | Developer-side key generation, license issuance, and registry tools. |
 | `Development/src/modules/db_operation/` | SQLite connections, repositories, product cache, and receipt commit services. |
 | `Development/src/modules/sales/` | Sales panel and sale-entry, hold, and recovery dialogs. |
 | `Development/src/modules/payment/` | Payment panel, QR generation, receipt generation, and refund workflow. |

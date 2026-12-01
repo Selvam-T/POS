@@ -133,8 +133,9 @@ def build(development=False):
     }
     manifest.write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
     print(f'Build complete: {APP / "SelvamPOS.exe"}')
+    # True when PRODUCTION_MODE is False (a development build).
     if not mode:
-        print('DEVELOPMENT ONLY: login bypass is embedded. Do not distribute to clients.')
+        print('DEVELOPMENT ONLY: development hardware settings are embedded. Do not distribute to clients.')
 
 
 def main(argv=None):

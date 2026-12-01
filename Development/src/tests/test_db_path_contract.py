@@ -54,17 +54,41 @@ def test_connection_opens_existing_database(tmp_path):
         conn.close()
 
 
-def test_missing_database_stops_application_startup(monkeypatch):
+def test_missing_database_stops_application_startup(monkeypatch, tmp_path):
+    import base64
+    import json
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
     import main
     from modules.db_operation import sqlite_runtime
+    from modules.licensing.machine_id import MachineIdResult, Status
+    from modules.licensing.validator import canonical_payload, validate_license_file
+    from modules.runtime import startup_controller
     from modules.ui_utils import error_logger
+    from unittest.mock import Mock
 
     messages = []
+    machine_id = 'SPOS1-UUID-' + 'A' * 64
+    private_key = Ed25519PrivateKey.generate()
+    keys = {'test': private_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)}
+    payload = {'schema_version': 1, 'license_id': 'test', 'customer_name': 'Test',
+               'machine_id': machine_id, 'license_type': 'PERPETUAL',
+               'issued_at': '2020-01-01T00:00:00Z', 'expires_at': None, 'key_id': 'test'}
+    signature = base64.b64encode(private_key.sign(canonical_payload(payload))).decode('ascii')
+    license_path = tmp_path / 'license.lic'
+    license_path.write_text(json.dumps({**payload, 'signature': signature}), encoding='utf-8')
 
     def raise_missing_database():
         raise FileNotFoundError('Database file not found: test-missing.db')
 
-    monkeypatch.setattr(main, 'QApplication', lambda _argv: object())
+    monkeypatch.setattr(main, 'QApplication', lambda _argv: Mock())
+    actual_controller = startup_controller.StartupController
+    monkeypatch.setattr(startup_controller, 'StartupController',
+                        lambda login, create: actual_controller(
+                            login, create, license_path=license_path, key_provider=lambda: keys,
+                            validator=lambda path, public_keys: validate_license_file(
+                                path, public_keys,
+                                machine_id_factory=lambda **_: MachineIdResult(Status.OK, machine_id))))
     monkeypatch.setattr(main, 'load_qss', lambda _app: None)
     monkeypatch.setattr(main, 'qInstallMessageHandler', lambda _handler: None)
     monkeypatch.setattr(sqlite_runtime, 'get_db_path', raise_missing_database)

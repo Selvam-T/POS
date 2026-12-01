@@ -217,12 +217,10 @@ Additional behavior:
 
 ## Login Dialog Integration
 
-- Startup creates the main window before login so its scanner filter is installed, then shows it only after a user identity is obtained.
-- When `config.LOGIN_ON` is `True` (production mode), `launch_login_dialog(None, return_user=True)` supplies the authenticated user identity and permissions.
-- When `config.LOGIN_ON` is `False` (development mode), `main.py` supplies user ID `1`, username `Developer`, and administrator access `True` directly. These values are not configuration constants. Trial expiry still blocks the bypass.
+- The startup controller validates the license before showing login and creates the main window only after authentication.
+- `launch_login_dialog(None, return_user=True)` supplies the authenticated user identity and permissions. A temporary barcode manager protects the login dialog.
 - Button naming conventions: `btnLoginOk` (OK), `btnLoginCancel` (Cancel).
 - The login dialog controller is implemented in `modules/sales/login.py`.
-- This section will be updated as the login controller implementation advances.
 
 ---
 _Last updated: July 2, 2026_

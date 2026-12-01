@@ -16,7 +16,9 @@ import config
 from modules.licensing.activation_dialog import ActivationDialog
 from modules.licensing.machine_id import MachineIdResult, Status as MachineStatus
 from modules.licensing.storage import ImportStatus, import_license
-from modules.licensing.validator import MAX_LICENSE_BYTES, ValidationStatus, canonical_payload, validate_license_bytes
+from modules.licensing.validator import (MAX_LICENSE_BYTES, ValidationStatus, canonical_payload,
+                                          validate_license_bytes, validate_license_file)
+from modules.runtime.startup_controller import StartupController, StartupStatus
 
 MACHINE = 'SPOS1-UUID-' + 'A' * 64
 NOW = datetime(2026, 11, 28, tzinfo=timezone.utc)
@@ -154,6 +156,108 @@ class ActivationTests(unittest.TestCase):
         unavailable = self.dialog(lambda: MachineIdResult(MachineStatus.IDENTIFIER_UNAVAILABLE))
         self.assertFalse(unavailable.copy_button.isEnabled())
         self.assertIn('unavailable', unavailable.error_label.text())
+
+    def test_initial_expiry_uses_configured_message(self):
+        dialog = ActivationDialog(self.keys, license_path=self.destination,
+                                  machine_id_factory=self.machine, importer=self.importer,
+                                  initial_status=ValidationStatus.EXPIRED)
+        self.addCleanup(dialog.close)
+        self.assertEqual(dialog.error_label.text(), config.LICENSE_EXPIRED_MESSAGE)
+
+    def test_controller_and_dialog_import_before_login(self):
+        self.source.write_bytes(self.sign())
+        events = []
+        def activate(keys, path, status):
+            events.append('activation')
+            dialog = ActivationDialog(keys, license_path=path, initial_status=status,
+                                      machine_id_factory=self.machine, importer=self.importer)
+            dialog.import_selected(self.source)
+            return dialog.result() == QDialog.Accepted
+        def validate(path, keys):
+            events.append('validate')
+            return validate_license_file(path, keys, now=NOW, machine_id_factory=self.machine)
+        def login():
+            events.append('login')
+            return {'user_id': 1, 'username': 'admin', 'is_admin': True}
+        def create(_):
+            events.append('window')
+            return object()
+        controller = StartupController(login, create, license_path=self.destination,
+                                       key_provider=lambda: self.keys, validator=validate, activation=activate)
+        self.assertEqual(controller.run().status, StartupStatus.READY)
+        self.assertEqual(events, ['validate', 'activation', 'validate', 'login', 'window'])
+
+    def test_signed_license_startup_paths(self):
+        from unittest.mock import Mock
+
+        def validate(path, keys):
+            return validate_license_file(path, keys, now=NOW, machine_id_factory=self.machine)
+
+        valid = self.sign()
+        altered = json.loads(valid)
+        altered['customer_name'] = 'Changed after signing'
+        self.payload['machine_id'] = 'SPOS1-UUID-' + 'B' * 64
+        wrong_machine = self.sign()
+        self.payload.update(machine_id=MACHINE, expires_at='2026-11-02T00:00:00Z')
+        expired = self.sign()
+        self.payload.update(license_type='PERPETUAL', expires_at=None)
+        perpetual = self.sign()
+
+        for data, expected in ((valid, ValidationStatus.VALID),
+                               (perpetual, ValidationStatus.VALID),
+                               (json.dumps(altered).encode(), ValidationStatus.INVALID_SIGNATURE),
+                               (wrong_machine, ValidationStatus.MACHINE_MISMATCH),
+                               (expired, ValidationStatus.EXPIRED),
+                               (b'not a license', ValidationStatus.MALFORMED)):
+            with self.subTest(expected=expected, data=data[:40]):
+                self.destination.parent.mkdir(exist_ok=True)
+                self.destination.write_bytes(data)
+                login = Mock(return_value={'user_id': 1, 'username': 'staff', 'is_admin': False})
+                create = Mock(return_value=object())
+                activation = Mock(return_value=False)
+                result = StartupController(login, create, license_path=self.destination,
+                                           key_provider=lambda: self.keys, validator=validate,
+                                           activation=activation).run()
+                if expected == ValidationStatus.VALID:
+                    self.assertEqual(result.status, StartupStatus.READY)
+                    activation.assert_not_called()
+                    login.assert_called_once()
+                    create.assert_called_once_with(login.return_value)
+                else:
+                    self.assertEqual(result.status, StartupStatus.ACTIVATION_CANCELLED)
+                    self.assertEqual(result.license_status, expected)
+                    activation.assert_called_once_with(self.keys, self.destination, expected)
+                    login.assert_not_called()
+                    create.assert_not_called()
+
+    def test_invalid_activation_preserves_license_and_blocks_login(self):
+        from unittest.mock import Mock
+
+        self.payload['expires_at'] = '2026-11-02T00:00:00Z'
+        existing = self.sign()
+        self.destination.parent.mkdir()
+        self.destination.write_bytes(existing)
+        self.source.write_bytes(b'invalid license')
+        login, create = Mock(), Mock()
+
+        def activate(keys, path, status):
+            self.assertEqual(status, ValidationStatus.EXPIRED)
+            dialog = ActivationDialog(keys, license_path=path, initial_status=status,
+                                      machine_id_factory=self.machine, importer=self.importer)
+            self.addCleanup(dialog.close)
+            dialog.import_selected(self.source)
+            self.assertIn('not a valid license', dialog.error_label.text())
+            return dialog.result() == QDialog.Accepted
+
+        controller = StartupController(
+            login, create, license_path=self.destination, key_provider=lambda: self.keys,
+            validator=lambda path, keys: validate_license_file(path, keys, now=NOW,
+                                                               machine_id_factory=self.machine),
+            activation=activate)
+        self.assertEqual(controller.run().status, StartupStatus.ACTIVATION_CANCELLED)
+        self.assertEqual(self.destination.read_bytes(), existing)
+        login.assert_not_called()
+        create.assert_not_called()
 
 
 if __name__ == '__main__':

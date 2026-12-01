@@ -61,7 +61,7 @@ Confirm the Python patch version before creating `.venv`.
 `Development/requirements.txt` supplies runtime dependencies;
 `Deployment/requirements-build.txt` supplies pinned PyInstaller/build hooks.
 Both install into `.venv`, which is recreated locally rather than committed.
-Activation is optional. Runtime requirements use minimum versions, not a complete lock.
+Virtual environment activation is optional. Runtime requirements use minimum versions, not a complete lock.
 
 Separately install [Inno Setup](https://jrsoftware.org/isinfo.php), verified here
 with **7.1.1**. It is a Windows compiler, not a pip package. The build searches PATH
@@ -81,15 +81,21 @@ Edit [Development/src/config.py](../Development/src/config.py) before building:
 | `APP_VERSION` | Single release version: `major.minor.patch`, each component 0?65535, with no leading zeroes or suffixes. |
 | `DEVELOPER_NAME` | Software publisher: Windows CompanyName and installer publisher. |
 | `COMPANY_NAME` | Client business name displayed by the application. |
-| `PRODUCTION_MODE` | Must be `True` for a release; requires login and sets production defaults. |
+| `PRODUCTION_MODE` | Must be `True` for a release; sets production hardware and display defaults. |
 | `PRINTER_OVERRIDE`, `CASH_DRAWER_OVERRIDE` | `None` follows the mode; `True`/`False` enables/disables each feature independently. |
 | `CUSTOMER_DISPLAY_MODE_OVERRIDE` | `None` follows the mode; `'off'`, `'same_screen'`, or `'second_screen'` overrides it. |
 
 `same_screen` opens separate cashier and customer windows on one monitor.
 `second_screen` places the customer display fullscreen on the configured second
-monitor, hiding it when unavailable. Trial, weighing fallback, and scanner trace
-settings remain independent; for trials, review expiry and run
-`Development/src/dev_tools/maintenance/write_trial_build_timestamp.py` with `.venv` Python.
+monitor, hiding it when unavailable. Weighing fallback and scanner trace settings
+remain independent. Startup requires a trusted public key and a valid signed license.
+
+Before building for a customer, provision the production public key and matching
+key ID in `Development/src/modules/licensing/trusted_keys.py`. The current mapping
+is empty; startup stops if it is not configured. Follow the
+[public-key provisioning procedure](../Development/src/module_docs/licensing.md#provisioning-a-production-public-key).
+Keep the private key, passphrase, and issuer registry on the developer side.
+Login is required in both development and production modes.
 
 Metadata generation reads constants without executing config.py and rejects
 invalid values. Both executable FileVersion and ProductVersion use APP_VERSION;
@@ -169,6 +175,14 @@ optional and initially unchecked. Standard Windows users can modify the data
 folders. Existing database/runtime files are skipped; missing seed files may be
 added during reinstall. Close POS and back up client data before upgrading.
 There are no automatic schema migrations.
+
+On first startup, the activation dialog displays the machine ID for the customer
+to send to the developer. The customer imports the issued `.lic` file in that
+dialog; after validation it is saved as `C:\SelvamPOS\license\license.lic`.
+The customer account needs permission to create and write the `license` folder.
+The current installer does not create that folder or explicitly grant user-modify
+permissions, so configure suitable permissions during deployment. See
+[licensing](../Development/src/module_docs/licensing.md#activation-dialog-and-storage).
 
 Uninstall through **Windows Settings ? Apps ? Installed apps ? SelvamPOS**.
 Application files, guide, and shortcuts are removed; databases, runtime data,

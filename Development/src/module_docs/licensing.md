@@ -2,7 +2,7 @@
 
 ## Purpose and current status
 
-SelvamPOS uses machine-bound, signed licenses. The client generates a machine ID and validates a license; the developer approves customers and issues licenses. Machine ID generation, standalone license validation, the activation dialog, and the developer issuer are implemented. The startup gate and production public key are not yet in place. The existing build-wide trial gate remains active.
+SelvamPOS uses machine-bound, signed licenses. The client generates a machine ID and validates a license; the developer approves customers and issues licenses. The startup gate requires a trusted public key and a valid license before login. No production public key is configured yet.
 
 Developer approval is the manual decision to issue a license after reviewing the customer and machine ID. A machine ID alone does not prove a customer's identity. Client validation checks the signed license, dates, and current machine; it does not make the approval decision or contain the developer's private key.
 
@@ -50,7 +50,20 @@ The validator returns the first applicable status. The activation dialog transla
 
 `Licensing/issuer.py` opens the developer interface in `Licensing/issuer_window.py`. It creates passphrase-encrypted Ed25519 private keys and corresponding public keys, issues licenses, and maintains a SQLite registry. Keys and a `.db` registry can be stored directly in `Licensing/`; the registry defaults to `Licensing/registry.db`. The issuer, registry, and private key must not be included in customer builds. Git ignores the private `.pem`, public `.bin`, registry `.db`, and issued `.lic` files; ignoring them does not prevent other users from accessing them or provide a backup. Use Windows access controls and separate secure backups. Keep test and production keys and registries separate.
 
-The private `.pem` signs licenses and must remain secret. The corresponding public `.bin` lets the client verify signatures; it cannot sign a license. The production public key still needs to be configured in the client in a later stage. Preserve the matching key pair and private-key passphrase: losing the private key or passphrase prevents issuing more licenses under that key. Existing signed licenses can still be verified with the trusted public key. A new key needs a client trust update before its licenses can be accepted.
+The private `.pem` signs licenses and must remain secret. The corresponding public `.bin` lets the client verify signatures; it cannot sign a license. Preserve the matching key pair and private-key passphrase: losing the private key or passphrase prevents issuing more licenses under that key. Existing signed licenses can still be verified with the trusted public key. A new key needs a client trust update before its licenses can be accepted.
+
+Client trust is configured in `Development/src/modules/licensing/trusted_keys.py` as a mapping of key IDs to 32-byte Ed25519 public keys encoded as 64 hexadecimal characters. The module exposes an immutable mapping to the validator and rejects empty or malformed configuration. It currently contains no production key. Before a customer release, provision the intended production **public** key and matching key ID deliberately; never put a private key or passphrase in the client. A trusted key or key ID change requires a client update and a plan for existing licenses.
+
+### Provisioning a production public key
+
+1. Generate a dedicated production key pair in the developer issuer, separate from all test keys. Protect and back up the encrypted private key and its passphrase separately.
+2. From the repository root, run the following with the production key paths. The tool requests the private-key passphrase, verifies that the public key matches, and prints only the public key ID and hexadecimal public key; it does not edit application files.
+
+   ```powershell
+   .\.venv\Scripts\python.exe Licensing\prepare_public_key.py --public Licensing\production-public.bin --private Licensing\production-private.pem
+   ```
+
+3. Review the output and deliberately add the printed entry to `_PUBLIC_KEYS_HEX` in `trusted_keys.py`. The key ID must match licenses issued with that pair. Deploy only the public key in the client; never include the private key, passphrase, or registry. Verify the trusted entry and protect the signing key and its backups before issuing customer licenses.
 
 The registry records each signed license, unique ID, customer, machine ID, type, dates, key ID, status, and optional replaced-license ID. It can re-export a recorded license and reuse a customer and machine ID for a new license. If the registry is lost, restore a backup to recover those records and exports. Without a backup, the developer can start a new registry and issue a new license with the same private key and the customer's machine ID, but the previous records and IDs are not recovered. Reissue does not revoke an earlier offline license; offline clients cannot be remotely revoked. A compromised private key requires a trusted-client-key replacement plan.
 
@@ -82,11 +95,23 @@ An ID difference does not prove dishonesty: motherboard or virtual-machine chang
 
 ## Activation dialog and storage
 
-`Development/src/modules/licensing/activation_dialog.py` displays the machine ID and lets the customer copy an activation request and select a `.lic` file. Validation and storage failures are displayed as errors. A successful import closes the dialog without a success message. The standalone dialog accepts an explicitly supplied mapping of trusted public keys; no production key is embedded yet.
+`Development/src/modules/licensing/activation_dialog.py` displays the machine ID and lets the customer copy an activation request and select a `.lic` file. The customer sends the request to the developer, receives a signed license, and selects that file in the dialog. Validation and storage failures are displayed as errors. A successful import closes the dialog without a success message.
 
 `Development/src/modules/licensing/storage.py` reads a size-limited candidate and validates it before writing. It writes the verified bytes to a temporary file in the license directory and atomically replaces `license.lic`; an invalid candidate or failed save leaves the previous license intact. The original filename is not used for the saved file. `config.py` resolves the destination as `Development/license/license.lic` in development or `<installation root>/license/license.lic` in production, alongside `app/`.
 
-## Planned integration
+The customer account must be able to create and write to the license directory. The current installer does not create that directory or explicitly grant it user-modify permissions, so deployment must provide suitable permissions for activation.
 
-A later startup gate will validate licenses before the existing login and replace the build-wide trial gate. A new perpetual license can replace an expired trial without reinstalling the application. Customer databases, runtime files, and backups must be preserved.
+### Client access and license integrity
+
+`license.lic` is a readable JSON file on the customer's computer. It contains the customer name, derived machine ID, license type and dates; it does not contain the private signing key. A customer or administrator who can access the file can read, copy, delete or edit it. File permissions can restrict ordinary access, but cannot reliably prevent the owner or an administrator from accessing or changing it.
+
+The Ed25519 signature protects the signed license fields. Editing a field, such as the machine ID, license type or expiry date, without a new valid signature causes verification to fail. Deleting, corrupting or modifying the installed license prevents login at the next startup and opens activation; importing a valid license restores access. An invalid import does not replace an existing license. Copying an unchanged machine-bound license to a different computer does not normally activate it because the machine IDs differ.
+
+The signature does not make the license confidential or prevent changes to the application itself. Offline validation also cannot remotely revoke copied licenses or reliably prevent clock manipulation. Protect the developer's private signing key, and use appropriate access controls and backups for customer systems.
+
+The activation dialog uses `config.LICENSE_EXPIRED_MESSAGE` for an expired license.
+
+## Startup
+
+`main.py` delegates to `Development/src/modules/runtime/startup_controller.py`: obtain trusted public keys → validate the saved license → authenticate a user → create and show the POS window. If validation fails, the activation dialog permits a license import and displays applicable errors. Dismissing the dialog stops startup. After an import, the controller revalidates the saved license before allowing login; errors stop the attempt without opening the POS. A missing or malformed trusted-key configuration stops startup before activation. A temporary barcode manager protects login inputs. Customer databases, runtime files, and backups are preserved during activation.
 

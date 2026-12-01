@@ -1,7 +1,6 @@
 import os
 import re
 import sys
-from datetime import date
 
 
 # -----------------------------------------------------------------------------
@@ -53,6 +52,7 @@ DATA_DIR = _PATHS['data_dir']
 LICENSE_DIR = _PATHS['license_dir']
 LICENSE_FILENAME = 'license.lic'
 LICENSE_PATH = os.path.join(LICENSE_DIR, LICENSE_FILENAME)
+LICENSE_EXPIRED_MESSAGE = 'License expired. Please contact SelvamPOS support.'
 
 DATABASE_FILENAME = 'Anumani.db'
 LOGIN_LOGO_FILENAME = 'anumani_logo.png'
@@ -117,9 +117,6 @@ GREETING_SELECTED = 'Thanks for shopping with us!'
 # Set True for production build; False for development.
 PRODUCTION_MODE = True     # --> 1. Update True or False
 
-# Production requires login; main.py supplies the development bypass identity.
-LOGIN_ON = PRODUCTION_MODE
-
 # None follows PRODUCTION_MODE; True/False overrides each hardware feature.
 # Enable only when the corresponding hardware is configured and tested.
 PRINTER_OVERRIDE = None  # --> 2. Update None, True or False
@@ -162,13 +159,6 @@ SCANNER_UI_SUPPRESS_SECONDS = 0.90
 # Vegetable scale fallback: use only when weighing scale hardware is not installed/ready.
 # --------------------------------------------------------------------------------------------
 VEG_KG_MANUAL_GRAMS_FALLBACK = True  # True lets cashier enter KG vegetables as whole grams.
-
-# -----------------------------------------------------------------------------
-# Trial build gate: enable only for time-limited trial executables.
-# -----------------------------------------------------------------------------
-TRIAL_BUILD_ENABLED = False  # True blocks launch after TRIAL_EXPIRY_DATE/build-clock checks.
-TRIAL_EXPIRY_DATE = date(2026, 6, 30)
-TRIAL_EXPIRED_MESSAGE = 'Testing period expired. Please contact SelvamPOS support.'
 
 # -----------------------------------------------------------------------------
 # Diagnostics in Anumani production
