@@ -11,7 +11,7 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from PyQt5.QtCore import QDate
 from PyQt5.QtWidgets import QApplication, QPushButton
 
-import issuer_window as gui
+from components import issuer_window as gui
 import issuer
 from modules.licensing.machine_id import MachineIdResult, Status
 
@@ -40,7 +40,7 @@ class GuiTests(unittest.TestCase):
         self.window.kind.setCurrentText('TRIAL')
         self.window.expiry.setDate(QDate(2099, 12, 30))
         with patch.object(self.window, '_password', return_value='test-passphrase-only'), \
-             patch.object(issuer, 'CUSTOMER_KEYS', self.root), \
+             patch.object(issuer, 'ISSUED_LICENSES', self.root), \
              patch.object(gui.QMessageBox, 'information') as info, \
              patch.object(gui.QMessageBox, 'warning') as warning:
             self.window.issue_license()
@@ -102,7 +102,7 @@ class GuiTests(unittest.TestCase):
         self.window.registry.setText(str(self.root / 'registry.db'))
         self.window.private.setText(str(self.private))
         with patch.object(self.window, '_password', return_value='test-passphrase-only'), \
-             patch.object(issuer, 'CUSTOMER_KEYS', self.root), \
+             patch.object(issuer, 'ISSUED_LICENSES', self.root), \
              patch.object(gui.QMessageBox, 'information'), \
              patch.object(gui.QMessageBox, 'warning') as warning:
             self.window.issue_license()
@@ -113,13 +113,45 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(self.window.pages.currentIndex(), 0)
         self.assertTrue(self.window.key_button.isChecked())
         self.window.issue_button.click()
-        self.assertEqual(self.window.pages.currentIndex(), 1)
+        self.assertEqual(self.window.pages.currentIndex(), 2)
         self.assertTrue(self.window.issue_button.isChecked())
         self.window.pages.setCurrentIndex(0)
         self.assertTrue(self.window.key_button.isChecked())
         self.window.verify_button.click()
-        self.assertEqual(self.window.pages.currentIndex(), 2)
+        self.assertEqual(self.window.pages.currentIndex(), 3)
         self.assertTrue(self.window.verify_button.isChecked())
+
+    def test_prepare_and_apply_key_after_confirmation(self):
+        trusted = self.root / 'trusted_keys.py'
+        trusted.write_text("_PUBLIC_KEYS_HEX = {'old': 'old-key'}\n", encoding='utf-8')
+        self.window.prepare_public.setText(str(self.public))
+        self.window.prepare_private.setText(str(self.private))
+        with patch.object(gui.prepare_public_key, 'TRUSTED_KEYS_PATH', trusted), \
+             patch.object(self.window, '_password', return_value='test-passphrase-only'), \
+             patch.object(gui.QMessageBox, 'question', return_value=gui.QMessageBox.No), \
+             patch.object(gui.QMessageBox, 'information'):
+            self.window.prepare_trusted_key()
+            self.assertTrue(self.window.apply_key_action.isEnabled())
+            self.assertIn('old', self.window.prepare_result.text())
+            self.window.apply_trusted_key()
+            self.assertIn('old-key', trusted.read_text(encoding='utf-8'))
+            with patch.object(gui.QMessageBox, 'question', return_value=gui.QMessageBox.Yes):
+                self.window.apply_trusted_key()
+            _, _, keys = gui.prepare_public_key.read_trusted_keys(trusted)
+            self.assertEqual(keys, {issuer.key_id_for_public_key(self.public.read_bytes()): self.public.read_bytes().hex()})
+            self.assertFalse(self.window.apply_key_action.isEnabled())
+
+    def test_load_selected_profile_populates_key_paths(self):
+        profile = {'PRODUCTION_PUBLIC_KEY': self.public, 'PRODUCTION_PRIVATE_KEY': self.private}
+        self.window.profile_selection.setCurrentText('Production')
+        with patch.object(gui.key_profile, 'read_profile', return_value=profile):
+            self.window.load_key_profile()
+        self.assertEqual(self.window.prepare_public.text(), str(self.public))
+        self.assertEqual(self.window.prepare_private.text(), str(self.private))
+        self.assertIn('PRODUCTION', self.window.profile_label.text())
+        self.window.profile_selection.setCurrentText('Test')
+        self.assertEqual(self.window.prepare_public.text(), '')
+        self.assertFalse(self.window.apply_key_action.isEnabled())
 
     def test_check_license_uses_selected_public_key_and_local_machine(self):
         key_id = issuer.key_id_for_private_key(self.private, 'test-passphrase-only')
@@ -160,9 +192,8 @@ class GuiTests(unittest.TestCase):
         self.assertTrue(self.window.verify_result.text().startswith('VALID:'))
 
     def test_generate_key_pair_in_licensing_folder(self):
-        directory = self.root / 'Licensing'
-        directory.mkdir()
-        self.window.key_name.setText('test2')
+        directory = self.root / 'Licensing' / 'keys' / 'test'
+        self.window.key_name.setCurrentText('Test')
         with patch.object(issuer, 'ROOT', self.root), \
              patch.object(self.window, '_password', return_value='test-passphrase-only'), \
              patch.object(gui.QMessageBox, 'information') as info, \
@@ -170,9 +201,9 @@ class GuiTests(unittest.TestCase):
             self.window.generate_key()
             warning.assert_not_called()
             info.assert_called_once()
-        self.assertTrue((directory / 'test2-private.pem').is_file())
-        self.assertTrue((directory / 'test2-public.bin').is_file())
-        self.assertEqual(self.window.private.text(), str(directory / 'test2-private.pem'))
+        self.assertTrue((directory / 'test-private.pem').is_file())
+        self.assertTrue((directory / 'test-public.bin').is_file())
+        self.assertEqual(self.window.private.text(), str(directory / 'test-private.pem'))
 
 
 if __name__ == '__main__':

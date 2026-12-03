@@ -96,7 +96,7 @@ class IssuerTests(unittest.TestCase):
                 issuer.open_registry(directory / 'registry.sqlite')
 
     def test_default_customer_output_is_safe_and_issued(self):
-        with patch.object(issuer, 'CUSTOMER_KEYS', self.root), patch('issuer.getpass.getpass', return_value=PASSWORD):
+        with patch.object(issuer, 'ISSUED_LICENSES', self.root), patch('issuer.getpass.getpass', return_value=PASSWORD):
             args = ['issue', '--registry', str(self.db), '--private', str(self.private),
                     '--key-id', 'test-key', '--type', 'PERPETUAL', '--customer', '../Test Shop',
                     '--machine-id', MACHINE_ID, '--license-id', 'test/../id']

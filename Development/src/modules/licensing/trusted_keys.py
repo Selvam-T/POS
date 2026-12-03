@@ -7,9 +7,8 @@ class TrustedKeyConfigurationError(ValueError):
     """The application has no usable trusted public-key configuration."""
 
 
-# Provision deliberately before deployment: key ID -> 64 hexadecimal characters
-# encoding the corresponding 32-byte Ed25519 PUBLIC key. Never add a private key.
-# Empty by default; tests supply their own keys rather than trusting test keys here.
+# Choose, verify and apply a key profile in the Licensing issuer.
+# The POS uses this public key; production builds check the production key file.
 _PUBLIC_KEYS_HEX = {'ed25519-dffb12b25948b08a1cf3ee828715fc19': '385414beee3ab0aff901eba244acecfb02f9007f5b0584d43a264bfee33e6b4f'}
 
 

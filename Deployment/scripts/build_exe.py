@@ -47,6 +47,30 @@ def validate_mode(config, development):
     return mode
 
 
+def validate_production_license_key(root=ROOT):
+    """Require the selected production public key to match the packaged trust mapping."""
+    root = Path(root)
+    spec = importlib.util.spec_from_file_location('licensing_key_profile', root / 'Licensing' / 'components' / 'key_profile.py')
+    profile_module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(profile_module)
+    paths = profile_module.read_profile(root)
+    production = paths['PRODUCTION_PUBLIC_KEY'].read_bytes()
+    test = paths['TEST_PUBLIC_KEY'].read_bytes()
+    if len(production) != 32 or len(test) != 32:
+        raise ValueError('Test and production public keys must be 32-byte Ed25519 keys')
+    if production == test:
+        raise ValueError('Production and test public keys must be different')
+    key_id = 'ed25519-' + hashlib.sha256(production).hexdigest()[:32]
+    trusted = root / 'Development' / 'src' / 'modules' / 'licensing' / 'trusted_keys.py'
+    tree = ast.parse(trusted.read_bytes())
+    assignments = [node for node in tree.body if isinstance(node, ast.Assign)
+                   and any(isinstance(t, ast.Name) and t.id == '_PUBLIC_KEYS_HEX' for t in node.targets)]
+    if len(assignments) != 1 or len(assignments[0].targets) != 1:
+        raise ValueError('Expected one trusted public-key mapping')
+    if ast.literal_eval(assignments[0].value) != {key_id: production.hex()}:
+        raise ValueError('Trusted public key does not match the selected production key; apply it in the issuer')
+
+
 def source_digest():
     """Fingerprint packaged inputs; installer can detect source/build mismatch."""
     digest = hashlib.sha256()
@@ -82,6 +106,8 @@ def build(development=False):
         raise ValueError('Use the verified Python 3.12.10 project environment')
     config = SOURCE / 'config.py'
     mode = validate_mode(config, development)
+    if mode:
+        validate_production_license_key(ROOT)
     for path in (SOURCE / 'main.py', SOURCE / 'assets' / 'ico' / 'selvampos.ico',
                  SOURCE / 'ui', SOURCE / 'assets'):
         if not path.exists():

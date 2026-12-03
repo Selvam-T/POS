@@ -1,6 +1,5 @@
 """Developer-only graphical interface for license key and license issuance."""
 
-import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -14,6 +13,7 @@ from PyQt5.QtWidgets import (
 )
 
 import issuer
+from components import key_profile, prepare_public_key
 
 STYLESHEET_PATH = Path(__file__).resolve().with_name('issuer_style.qss')
 
@@ -82,10 +82,11 @@ class IssuerWindow(QWidget):
         navigation.setSpacing(6)
 
         self.key_button = QPushButton('Generate key pair')
+        self.prepare_button = QPushButton('Prepare trusted key')
         self.issue_button = QPushButton('Issue license')
         self.verify_button = QPushButton('Check license')
         self.navigation_group = QButtonGroup(self)
-        for button in (self.key_button, self.issue_button, self.verify_button):
+        for button in (self.key_button, self.prepare_button, self.issue_button, self.verify_button):
             button.setObjectName('navigationButton')
             button.setCheckable(True)
             button.setCursor(Qt.PointingHandCursor)
@@ -96,18 +97,20 @@ class IssuerWindow(QWidget):
         self.pages = QStackedWidget()
         layout.addWidget(self.pages, 1)
         self.pages.addWidget(self._key_page())
+        self.pages.addWidget(self._prepare_page())
         self.pages.addWidget(self._issue_page())
         self.pages.addWidget(self._verify_page())
 
         self.key_button.clicked.connect(lambda: self.pages.setCurrentIndex(0))
-        self.issue_button.clicked.connect(lambda: self.pages.setCurrentIndex(1))
-        self.verify_button.clicked.connect(lambda: self.pages.setCurrentIndex(2))
+        self.prepare_button.clicked.connect(lambda: self.pages.setCurrentIndex(1))
+        self.issue_button.clicked.connect(lambda: self.pages.setCurrentIndex(2))
+        self.verify_button.clicked.connect(lambda: self.pages.setCurrentIndex(3))
         self.pages.currentChanged.connect(self._sync_navigation)
         self.pages.setCurrentIndex(0)
         self._sync_navigation(0)
 
     def _sync_navigation(self, index):
-        (self.key_button, self.issue_button, self.verify_button)[index].setChecked(True)
+        (self.key_button, self.prepare_button, self.issue_button, self.verify_button)[index].setChecked(True)
 
     @staticmethod
     def _create_card():
@@ -154,7 +157,7 @@ class IssuerWindow(QWidget):
         card, layout = self._create_card()
         title = QLabel('Generate Ed25519 Key Pair')
         title.setObjectName('pageTitle')
-        info = QLabel('Create an encrypted private key and public key in the Licensing folder. ')
+        info = QLabel('Create an encrypted private key and public key in the selected key folder.')
         info.setObjectName('helperText')
         info.setWordWrap(True)
         layout.addWidget(title)
@@ -162,9 +165,9 @@ class IssuerWindow(QWidget):
 
         form = QFormLayout()
         self._configure_form(form)
-        self.key_name = self._prepare_field(QLineEdit())
-        self.key_name.setPlaceholderText("e.g. test")
-        form.addRow(self._field_label('Key name:'), self.key_name)
+        self.key_name = self._prepare_field(ArrowComboBox())
+        self.key_name.addItems(['Test', 'Production'])
+        form.addRow(self._field_label('Key profile:'), self.key_name)
         layout.addLayout(form)
 
         layout.addStretch()
@@ -182,6 +185,139 @@ class IssuerWindow(QWidget):
 
         outer.addWidget(card)
         return page
+
+    def _prepare_page(self):
+        page = QWidget()
+        outer = QVBoxLayout(page)
+        outer.setContentsMargins(0, 0, 0, 0)
+        card, layout = self._create_card()
+        title = QLabel('Prepare Trusted Public Key')
+        title.setObjectName('pageTitle')
+        note = QLabel('Verify the matching key pair, review the key ID, then apply it to the POS source before building.')
+        note.setObjectName('helperText')
+        note.setWordWrap(True)
+        layout.addWidget(title)
+        layout.addWidget(note)
+        self.profile_label = QLabel('Choose a profile and load its key paths.')
+        self.profile_label.setObjectName('helperText')
+        self.profile_label.setWordWrap(True)
+        layout.addWidget(self.profile_label)
+        form = QFormLayout()
+        self._configure_form(form)
+        self.profile_selection = self._prepare_field(ArrowComboBox())
+        self.profile_selection.addItems(['Test', 'Production'])
+        form.addRow(self._field_label('Key profile:'), self.profile_selection)
+        self.prepare_public = self._prepare_field(QLineEdit())
+        self.prepare_public.setPlaceholderText('Select public key (.bin)')
+        self.prepare_private = self._prepare_field(QLineEdit())
+        self.prepare_private.setPlaceholderText('Select matching private key (.pem)')
+        form.addRow(self._field_label('Public key (.bin):'), self._path_picker(
+            self.prepare_public, lambda: self._pick_prepare_key(self.prepare_public, 'Public key (*.bin)')))
+        form.addRow(self._field_label('Private key (.pem):'), self._path_picker(
+            self.prepare_private, lambda: self._pick_prepare_key(self.prepare_private, 'Private key (*.pem)')))
+        layout.addLayout(form)
+        self.prepare_result = QLabel('')
+        self.prepare_result.setObjectName('statusBanner')
+        self.prepare_result.setWordWrap(True)
+        self.prepare_result.hide()
+        layout.addWidget(self.prepare_result)
+        layout.addStretch()
+        row = QHBoxLayout()
+        row.addStretch()
+        self.load_profile_action = QPushButton('Load profile')
+        self.load_profile_action.setObjectName('issueAction')
+        self.load_profile_action.clicked.connect(self.load_key_profile)
+        row.addWidget(self.load_profile_action)
+        self.prepare_action = QPushButton('Verify key pair')
+        self.prepare_action.setObjectName('issueAction')
+        self.prepare_action.clicked.connect(self.prepare_trusted_key)
+        row.addWidget(self.prepare_action)
+        self.apply_key_action = QPushButton('Apply trusted key')
+        self.apply_key_action.setObjectName('issueAction')
+        self.apply_key_action.setEnabled(False)
+        self.apply_key_action.clicked.connect(self.apply_trusted_key)
+        row.addWidget(self.apply_key_action)
+        self._add_close_button(row)
+        layout.addLayout(row)
+        self._prepared_key = None
+        self.prepare_public.textChanged.connect(self._clear_prepared_key)
+        self.prepare_private.textChanged.connect(self._clear_prepared_key)
+        self.profile_selection.currentIndexChanged.connect(self._profile_selection_changed)
+        outer.addWidget(card)
+        return page
+
+    def load_key_profile(self):
+        try:
+            paths = key_profile.read_profile()
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, 'Cannot load profile', str(exc))
+            return
+        prefix = self.profile_selection.currentText().upper()
+        self.prepare_public.setText(str(paths[f'{prefix}_PUBLIC_KEY']))
+        self.prepare_private.setText(str(paths[f'{prefix}_PRIVATE_KEY']))
+        self.profile_label.setText(f'Loaded profile: {prefix}')
+
+    def _profile_selection_changed(self):
+        self.prepare_public.clear()
+        self.prepare_private.clear()
+        self._clear_prepared_key()
+        self.profile_label.setText('Click Load profile to load the selected key paths.')
+
+    def _pick_prepare_key(self, field, file_filter):
+        path, _ = QFileDialog.getOpenFileName(self, 'Select key', str(issuer.ROOT / 'Licensing'), file_filter)
+        if path:
+            field.setText(path)
+
+    def _clear_prepared_key(self):
+        self._prepared_key = None
+        self.prepare_result.clear()
+        self.prepare_result.hide()
+        self.apply_key_action.setEnabled(False)
+
+    def prepare_trusted_key(self):
+        self._clear_prepared_key()
+        public, private = self.prepare_public.text().strip(), self.prepare_private.text().strip()
+        if not public or not private:
+            self._warn_field(self.prepare_public if not public else self.prepare_private,
+                             'Missing information', 'Select the public and matching private key files.')
+            return
+        password = self._password('Enter the private key passphrase:')
+        if password is None:
+            return
+        try:
+            key_id, public_hex = prepare_public_key.public_key_entry(public, private, password)
+            original, _, current = prepare_public_key.read_trusted_keys(prepare_public_key.TRUSTED_KEYS_PATH)
+        except (OSError, ValueError, TypeError, SyntaxError):
+            QMessageBox.warning(self, 'Key preparation failed',
+                                'Check the key files, passphrase and trusted-key configuration.')
+            return
+        self._prepared_key = (original, key_id, public_hex, tuple(current))
+        self.prepare_result.setText(f'Verified key ID: {key_id}\nPublic key: {public_hex}\n'
+                                    f'Current key IDs: {", ".join(current) if current else "none"}')
+        self.prepare_result.show()
+        self.apply_key_action.setEnabled(True)
+
+    def apply_trusted_key(self):
+        if self._prepared_key is None:
+            return
+        original, key_id, public_hex, current = self._prepared_key
+        message = (f'Apply key ID {key_id}?\n\nThis replaces all current trusted keys '
+                   f'({", ".join(current) if current else "none"}). Licenses signed by '
+                   'other keys will no longer be accepted by builds using this configuration.\n\n'
+                   'Use the production key before building for customers.')
+        if QMessageBox.question(self, 'Apply trusted key', message,
+                                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        try:
+            prepare_public_key.replace_trusted_keys(prepare_public_key.TRUSTED_KEYS_PATH,
+                                                    original, key_id, public_hex)
+        except (OSError, ValueError, SyntaxError) as exc:
+            self._clear_prepared_key()
+            QMessageBox.warning(self, 'Could not apply trusted key', str(exc))
+            return
+        self._clear_prepared_key()
+        QMessageBox.information(self, 'Trusted key applied',
+                                'The POS source configuration was updated. Rebuild the POS for this key to reach customers.')
 
     def _issue_page(self):
         page = QWidget()
@@ -222,7 +358,7 @@ class IssuerWindow(QWidget):
         layout.addLayout(form)
 
         note = QLabel('The key ID and issue time are generated automatically. '
-                      'Licenses are saved in Licensing/Customer_keys.')
+                      'Licenses are saved in Licensing/Issued_licenses.')
         note.setObjectName('helperText')
         note.setWordWrap(True)
         layout.addWidget(note)
@@ -354,7 +490,7 @@ class IssuerWindow(QWidget):
             self.private.setText(path)
 
     def pick_verify_license(self):
-        path, _ = QFileDialog.getOpenFileName(self, 'Select license', str(issuer.CUSTOMER_KEYS),
+        path, _ = QFileDialog.getOpenFileName(self, 'Select license', str(issuer.ISSUED_LICENSES),
                                               'License (*.lic);;All files (*)')
         if path:
             self.verify_license_path.setText(path)
@@ -432,18 +568,16 @@ class IssuerWindow(QWidget):
     def generate_key(self):
         self.generate_key_action.setEnabled(False)
         try:
-            name = self.key_name.text().strip()
-            if not re.fullmatch(r'[A-Za-z0-9_-]{1,48}', name):
-                self._warn_field(self.key_name, 'Invalid name', 'Use 1–48 letters, numbers, hyphens or underscores.')
-                return
-            directory = issuer.ROOT / 'Licensing'
-            private = directory / f'{name}-private.pem'
-            public = directory / f'{name}-public.bin'
+            name = self.key_name.currentText().lower()
+            paths = key_profile.read_profile(issuer.ROOT)
+            private = paths[f'{name.upper()}_PRIVATE_KEY']
+            public = paths[f'{name.upper()}_PUBLIC_KEY']
+            directory = private.parent
             if private.exists() or public.exists():
                 self._warn_field(
                     self.key_name,
                     'Key already exists',
-                    f'A key pair named "{name}" already exists in {directory}. Choose a different key name.'
+                    f'A key already exists for the {name} profile in {directory}. Existing keys are not overwritten.'
                 )
                 return
             password = self._password('Enter a passphrase of at least 12 characters:')
@@ -459,6 +593,7 @@ class IssuerWindow(QWidget):
                 QMessageBox.warning(self, 'Passphrase', 'Passphrases do not match.')
                 return
             try:
+                directory.mkdir(parents=True, exist_ok=True)
                 issuer.provision(private, public, password)
             except (OSError, ValueError, TypeError) as exc:
                 QMessageBox.warning(self, 'Key generation failed', str(exc))
@@ -467,6 +602,8 @@ class IssuerWindow(QWidget):
             QMessageBox.information(self, 'Key pair created',
                                     f'Private key: {private}\nPublic key: {public}\n\n'
                                     'Protect the private key and its passphrase separately.')
+            self.profile_selection.setCurrentText(name.title())
+            self.load_key_profile()
             self.pages.setCurrentIndex(1)
         finally:
             self.generate_key_action.setEnabled(True)

@@ -44,6 +44,7 @@ __pycache__/
 *.pem
 *.key
 /Licensing/*.bin
+/Licensing/keys/**/*.bin
 /Licensing/*.db
 /Exploration/QR_announce_test/
 /Exploration/Printer/*.exe

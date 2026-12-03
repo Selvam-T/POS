@@ -92,7 +92,10 @@ remain independent. Startup requires a trusted public key and a valid signed lic
 
 Before building for a customer, provision the production public key and matching
 key ID in `Development/src/modules/licensing/trusted_keys.py`. The current mapping
-is empty; startup stops if it is not configured. Follow the
+must contain the production key; startup stops if it is not configured. Select
+**Production** in the issuer, load and apply that key, and keep distinct test
+and production public key files in `Licensing/keys/` available for
+the build check. Follow the
 [public-key provisioning procedure](../Development/src/module_docs/licensing.md#provisioning-a-production-public-key).
 Keep the private key, passphrase, and issuer registry on the developer side.
 Login is required in both development and production modes.

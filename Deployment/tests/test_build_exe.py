@@ -1,4 +1,6 @@
 import importlib.util
+import hashlib
+import shutil
 from pathlib import Path
 import sys
 import tempfile
@@ -14,10 +16,37 @@ spec.loader.exec_module(builder)
 
 
 class BuildModeTests(unittest.TestCase):
+    def test_production_key_gate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            folder = root / 'Licensing'
+            folder.mkdir()
+            (folder / 'components').mkdir()
+            shutil.copyfile(builder.ROOT / 'Licensing' / 'components' / 'key_profile.py', folder / 'components' / 'key_profile.py')
+            test_dir = folder / 'keys' / 'test'
+            prod_dir = folder / 'keys' / 'production'
+            test_dir.mkdir(parents=True)
+            prod_dir.mkdir(parents=True)
+            test_key, prod_key = b't' * 32, b'p' * 32
+            (test_dir / 'test-public.bin').write_bytes(test_key)
+            (prod_dir / 'production-public.bin').write_bytes(prod_key)
+            trusted = root / 'Development/src/modules/licensing/trusted_keys.py'
+            trusted.parent.mkdir(parents=True)
+            key_id = 'ed25519-' + hashlib.sha256(prod_key).hexdigest()[:32]
+            trusted.write_text(f'_PUBLIC_KEYS_HEX = {{{key_id!r}: {prod_key.hex()!r}}}')
+            builder.validate_production_license_key(root)
+            trusted.write_text('_PUBLIC_KEYS_HEX = {}')
+            with self.assertRaisesRegex(ValueError, 'does not match'):
+                builder.validate_production_license_key(root)
+            (prod_dir / 'production-public.bin').write_bytes(test_key)
+            with self.assertRaisesRegex(ValueError, 'must be different'):
+                builder.validate_production_license_key(root)
+
     def test_metadata_failure_stops_before_pyinstaller(self):
         with patch.object(builder.sys, 'platform', 'win32'), \
                 patch.object(builder.sys, 'version_info', (3, 12, 10)), \
                 patch.object(builder, 'validate_mode', return_value=True), \
+                patch.object(builder, 'validate_production_license_key'), \
                 patch.object(builder.importlib.util, 'find_spec', return_value=object()), \
                 patch.object(builder, 'generate', side_effect=ValueError('invalid metadata')), \
                 patch.object(builder.subprocess, 'run') as package:

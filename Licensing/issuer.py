@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CUSTOMER_KEYS = ROOT / 'Licensing' / 'Customer_keys'
+ISSUED_LICENSES = ROOT / 'Licensing' / 'Issued_licenses'
 sys.path.insert(0, str(ROOT / 'Development' / 'src'))
 
 from cryptography.hazmat.primitives import serialization
@@ -35,12 +35,12 @@ def registry_path(path):
 
 
 def private_key_path(path):
-    """Permit private keys outside the repo or directly in the Licensing folder."""
+    """Permit private keys outside the repo or in the developer licensing folder."""
     path = Path(path).resolve()
     if path.is_relative_to(ROOT.resolve()) and (
-        path.parent != (ROOT / 'Licensing').resolve() or path.suffix != '.pem'
+        not path.is_relative_to((ROOT / 'Licensing').resolve()) or path.suffix != '.pem'
     ):
-        raise ValueError('Private keys must be .pem files directly in Licensing or outside the repository')
+        raise ValueError('Private keys must be .pem files in Licensing or outside the repository')
     return path
 
 
@@ -141,7 +141,7 @@ def default_license_path(customer, timestamp=None, sequence=1):
     name = re.sub(r'[^A-Za-z0-9_-]+', '-', customer).strip('-_')[:64] or 'customer'
     stamp = (timestamp or datetime.now().astimezone()).strftime('%d%m%Y%H%M%S')
     suffix = f'_{sequence}' if sequence > 1 else ''
-    return CUSTOMER_KEYS / f'{name}_{stamp}{suffix}.lic'
+    return ISSUED_LICENSES / f'{name}_{stamp}{suffix}.lic'
 
 
 def export_default_license(registry_path, license_id, customer):
@@ -170,7 +170,7 @@ def key_id_for_public_key(public):
 
 def main(argv=None):
     if argv is None and len(sys.argv) == 1:
-        from issuer_window import launch
+        from components.issuer_window import launch
         return launch()
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
@@ -180,7 +180,7 @@ def main(argv=None):
     new = commands.add_parser('issue', help='Issue a license after manual customer approval')
     for name in ('registry', 'private', 'key-id', 'type'):
         new.add_argument('--' + name, required=True)
-    new.add_argument('--output', help='Optional output path; defaults to Licensing/Customer_keys')
+    new.add_argument('--output', help='Optional output path; defaults to Licensing/Issued_licenses')
     new.add_argument('--customer')
     new.add_argument('--machine-id')
     new.add_argument('--from-license', help='Reuse customer and machine ID from a registry record')

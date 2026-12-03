@@ -48,22 +48,23 @@ The validator returns the first applicable status. The activation dialog transla
 
 ## Developer issuer
 
-`Licensing/issuer.py` opens the developer interface in `Licensing/issuer_window.py`. It creates passphrase-encrypted Ed25519 private keys and corresponding public keys, issues licenses, and maintains a SQLite registry. Keys and a `.db` registry can be stored directly in `Licensing/`; the registry defaults to `Licensing/registry.db`. The issuer, registry, and private key must not be included in customer builds. Git ignores the private `.pem`, public `.bin`, registry `.db`, and issued `.lic` files; ignoring them does not prevent other users from accessing them or provide a backup. Use Windows access controls and separate secure backups. Keep test and production keys and registries separate.
+`Licensing/issuer.py` opens the developer interface in `Licensing/components/issuer_window.py`. It creates passphrase-encrypted Ed25519 private keys and corresponding public keys, issues licenses, and maintains a SQLite registry. Key pairs reside in `Licensing/keys/test/` and `Licensing/keys/production/`; the registry defaults to `Licensing/registry.db`. The issuer, registry, and private key must not be included in customer builds. Git ignores the private `.pem`, public `.bin`, registry `.db`, and issued `.lic` files; ignoring them does not prevent other users from accessing them or provide a backup. Use Windows access controls and separate secure backups. Keep test and production keys and registries separate.
 
 The private `.pem` signs licenses and must remain secret. The corresponding public `.bin` lets the client verify signatures; it cannot sign a license. Preserve the matching key pair and private-key passphrase: losing the private key or passphrase prevents issuing more licenses under that key. Existing signed licenses can still be verified with the trusted public key. A new key needs a client trust update before its licenses can be accepted.
+
+One production key pair normally serves all customers. The developer signs a separate `.lic` for each customer with the same production private key; each license contains that customer's details and machine ID. The corresponding public key in the POS build verifies those licenses. Separate customer key pairs are not required.
 
 Client trust is configured in `Development/src/modules/licensing/trusted_keys.py` as a mapping of key IDs to 32-byte Ed25519 public keys encoded as 64 hexadecimal characters. The module exposes an immutable mapping to the validator and rejects empty or malformed configuration. It currently contains no production key. Before a customer release, provision the intended production **public** key and matching key ID deliberately; never put a private key or passphrase in the client. A trusted key or key ID change requires a client update and a plan for existing licenses.
 
 ### Provisioning a production public key
 
 1. Generate a dedicated production key pair in the developer issuer, separate from all test keys. Protect and back up the encrypted private key and its passphrase separately.
-2. From the repository root, run the following with the production key paths. The tool requests the private-key passphrase, verifies that the public key matches, and prints only the public key ID and hexadecimal public key; it does not edit application files.
+2. In **Prepare trusted key**, select **Production**, click **Load profile**, then **Verify key pair**, and enter the passphrase. Review the verified key ID and currently trusted IDs.
+3. Click **Apply trusted key** and confirm. The tool replaces the mapping in `trusted_keys.py` with the verified public key. Existing keys are removed from that source configuration, so licenses signed by them will not validate in a build using it. Build the customer application after applying the production key. Deploy only the public key in the client; never include the private key, passphrase, or registry.
 
-   ```powershell
-   .\.venv\Scripts\python.exe Licensing\prepare_public_key.py --public Licensing\production-public.bin --private Licensing\production-private.pem
-   ```
+Prepare a key when configuring a test environment or changing the key trusted by a future build; it is not necessary for every license issued with the same key. Existing customer installations require a software update to trust a newly configured key. The separate `prepare_public_key.py` command-line interface can also verify a pair and print its public entry without modifying files.
 
-3. Review the output and deliberately add the printed entry to `_PUBLIC_KEYS_HEX` in `trusted_keys.py`. The key ID must match licenses issued with that pair. Deploy only the public key in the client; never include the private key, passphrase, or registry. Verify the trusted entry and protect the signing key and its backups before issuing customer licenses.
+The issuer's dropdown selects a pair from the fixed test or production key folder. Selecting a profile alone does not update the trusted mapping. The production build checks the production public key against the mapping and rejects an identical test key. Trial and perpetual licenses both require a machine ID; test and production refer to distinct signing keys, not license types.
 
 The registry records each signed license, unique ID, customer, machine ID, type, dates, key ID, status, and optional replaced-license ID. It can re-export a recorded license and reuse a customer and machine ID for a new license. If the registry is lost, restore a backup to recover those records and exports. Without a backup, the developer can start a new registry and issue a new license with the same private key and the customer's machine ID, but the previous records and IDs are not recovered. Reissue does not revoke an earlier offline license; offline clients cannot be remotely revoked. A compromised private key requires a trusted-client-key replacement plan.
 
@@ -73,11 +74,11 @@ Start the interface from the repository root with:
 .\.venv\Scripts\python.exe Licensing\issuer.py
 ```
 
-Choose **Generate key pair**, enter a name such as `test`, and supply and confirm a passphrase of at least 12 characters. The tool creates `<name>-private.pem` and `<name>-public.bin` in `Licensing/` without overwriting existing files. Keep the passphrase separate from the private key.
+Choose **Generate key pair**, select **Test** or **Production**, and supply and confirm a passphrase of at least 12 characters. The tool creates the pair in the matching `Licensing/keys/` folder without overwriting existing files. Keep the passphrase separate from the private key.
 
 Choose **Issue license**, enter the customer name and machine ID, select `PERPETUAL` or `TRIAL`, and select the private key and registry database. The registry may be the default `Licensing/registry.db`, another `.db` directly in `Licensing/`, or a file outside the repository; the tool creates it on first issuance if it does not exist. A trial's **Valid through** date is in UTC and remains valid through that calendar date; expiry is the following midnight UTC. Enter the private-key passphrase when prompted. The issuer derives the key ID from the public key and generates the issue time and license ID; customer information is not read from `config.py`.
 
-The interface exports the license to `Licensing/Customer_keys/`, using a sanitized customer name and the computer's local date and time, for example `anumani_27112026063411.lic` (day, month, year, hour, minute, second). If that name already exists, a numeric suffix is added. The interface displays the resulting path and will not overwrite an existing file. License files are ignored by Git but still need appropriate access controls. Customer import validates the selected `.lic` file and saves it as `license.lic` regardless of its original filename.
+The interface exports the license to `Licensing/Issued_licenses/`, using a sanitized customer name and the computer's local date and time, for example `anumani_27112026063411.lic` (day, month, year, hour, minute, second). If that name already exists, a numeric suffix is added. The interface displays the resulting path and will not overwrite an existing file. License files are ignored by Git but still need appropriate access controls. Customer import validates the selected `.lic` file and saves it as `license.lic` regardless of its original filename.
 
 The registry retains prior customer and machine information. The interface currently requires re-entering those details for a new license; the command-line interface also supports reuse and recovery of a recorded license. Reissuing does not revoke an earlier license.
 
@@ -96,6 +97,8 @@ An ID difference does not prove dishonesty: motherboard or virtual-machine chang
 ## Activation dialog and storage
 
 `Development/src/modules/licensing/activation_dialog.py` displays the machine ID and lets the customer copy an activation request and select a `.lic` file. The customer sends the request to the developer, receives a signed license, and selects that file in the dialog. Validation and storage failures are displayed as errors. A successful import closes the dialog without a success message.
+
+The issuer's `Licensing/Issued_licenses/` contains developer-side copies of issued licenses. The POS does not read that folder at startup. After import, the POS reads the separately stored `license/license.lic` on its own machine; this license file is not embedded in the executable. The application build contains the trusted public verification key, while the developer retains the private signing key. Deleting an issuer copy does not delete the installed license, and deleting the installed license does not delete the issuer copy.
 
 `Development/src/modules/licensing/storage.py` reads a size-limited candidate and validates it before writing. It writes the verified bytes to a temporary file in the license directory and atomically replaces `license.lic`; an invalid candidate or failed save leaves the previous license intact. The original filename is not used for the saved file. `config.py` resolves the destination as `Development/license/license.lic` in development or `<installation root>/license/license.lic` in production, alongside `app/`.
 
