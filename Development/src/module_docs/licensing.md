@@ -2,7 +2,7 @@
 
 ## Purpose and current status
 
-SelvamPOS uses machine-bound, signed licenses. The client generates a machine ID and validates a license; the developer approves customers and issues licenses. The startup gate requires a trusted public key and a valid license before login. No production public key is configured yet.
+SelvamPOS uses signed licenses. Trial and perpetual licenses are machine-bound; demo licenses work on any machine until expiry. The client validates a license; the developer approves customers and issues licenses. The startup gate requires a trusted public key and a valid license before login. No production public key is configured yet.
 
 Developer approval is the manual decision to issue a license after reviewing the customer and machine ID. A machine ID alone does not prove a customer's identity. Client validation checks the signed license, dates, and current machine; it does not make the approval decision or contain the developer's private key.
 
@@ -24,9 +24,13 @@ Here, `UUID` means the system UUID was used; the last 64 characters are its deri
 
 `Development/src/modules/licensing/validator.py` verifies a UTF-8 JSON license of up to 16 KiB using a trusted Ed25519 public key. Its fields are `schema_version`, `license_id`, `customer_name`, `machine_id`, `license_type`, `issued_at`, `expires_at`, `key_id`, and `signature`.
 
-Types are `TRIAL` and `PERPETUAL`. Dates use UTC `YYYY-MM-DDTHH:MM:SSZ`. A trial requires an expiry after issuance and expires at that instant; a perpetual license has a null expiry. A clock earlier than issuance makes either type not yet valid. Offline expiry depends on the local clock, so a later clock rollback can extend a trial.
+Types are `TRIAL`, `PERPETUAL`, and `DEMO`. Dates use UTC `YYYY-MM-DDTHH:MM:SSZ`. Trial and demo licenses require an expiry after issuance and expire at that instant; a perpetual license has a null expiry. Trial and perpetual licenses require a machine ID. A demo license has `machine_id: null` and skips hardware identification, including when a machine identifier is unavailable. A clock earlier than issuance makes any license not yet valid. Offline expiry depends on the local clock, so a later clock rollback can extend a trial or demo.
 
-The issuer signs every field except `signature` as UTF-8 JSON with sorted keys, no extra whitespace, and unescaped Unicode. The signature is encoded as Base64. The validator selects a trusted public key using `key_id`, checks the signature and fields, then recalculates the machine ID using the **recorded source**. It does not switch sources if that source cannot be read.
+The issuer signs every field except `signature` as UTF-8 JSON with sorted keys, no extra whitespace, and unescaped Unicode. The signature is encoded as Base64. The validator selects a trusted public key using `key_id` and checks the signature and fields. For machine-bound licenses, it recalculates the machine ID using the **recorded source** and does not switch sources if that source cannot be read.
+
+A valid demo license can be copied and used on multiple computers until its expiry; offline validation cannot limit simultaneous copies or remotely revoke it. Login credentials are still required. A demo license does not automatically change the database or restrict POS features.
+
+A demo license may use the test or production signing key: choose the private key matching the public key trusted by the POS build that will use it. Test and production describe the key environment, not the license type.
 
 Ed25519 is the selected algorithm. Changing it requires coordinated issuer, client, key, format, and verification changes, plus a compatibility or reissue plan; changing `config.py` alone is insufficient.
 
@@ -52,6 +56,8 @@ The validator returns the first applicable status. The activation dialog transla
 
 The private `.pem` signs licenses and must remain secret. The corresponding public `.bin` lets the client verify signatures; it cannot sign a license. Preserve the matching key pair and private-key passphrase: losing the private key or passphrase prevents issuing more licenses under that key. Existing signed licenses can still be verified with the trusted public key. A new key needs a client trust update before its licenses can be accepted.
 
+Key pairs are not tied to a developer computer. The `.pem` and `.bin` files and registry databases are ignored by Git, so back them up and restore them when moving to another developer computer; keep the private-key passphrase securely and separately. See [Licensing/README.md](../../../Licensing/README.md#moving-to-another-developer-computer) for the local files to preserve and restore.
+
 One production key pair normally serves all customers. The developer signs a separate `.lic` for each customer with the same production private key; each license contains that customer's details and machine ID. The corresponding public key in the POS build verifies those licenses. Separate customer key pairs are not required.
 
 Client trust is configured in `Development/src/modules/licensing/trusted_keys.py` as a mapping of key IDs to 32-byte Ed25519 public keys encoded as 64 hexadecimal characters. The module exposes an immutable mapping to the validator and rejects empty or malformed configuration. It currently contains no production key. Before a customer release, provision the intended production **public** key and matching key ID deliberately; never put a private key or passphrase in the client. A trusted key or key ID change requires a client update and a plan for existing licenses.
@@ -59,7 +65,7 @@ Client trust is configured in `Development/src/modules/licensing/trusted_keys.py
 ### Provisioning a production public key
 
 1. Generate a dedicated production key pair in the developer issuer, separate from all test keys. Protect and back up the encrypted private key and its passphrase separately.
-2. In **Prepare trusted key**, select **Production**, click **Load profile**, then **Verify key pair**, and enter the passphrase. Review the verified key ID and currently trusted IDs.
+2. In **Prepare trusted key**, select **Production** to load its key paths, click **Verify key pair**, and enter the passphrase. Review the verified key ID and currently trusted IDs.
 3. Click **Apply trusted key** and confirm. The tool replaces the mapping in `trusted_keys.py` with the verified public key. Existing keys are removed from that source configuration, so licenses signed by them will not validate in a build using it. Build the customer application after applying the production key. Deploy only the public key in the client; never include the private key, passphrase, or registry.
 
 Prepare a key when configuring a test environment or changing the key trusted by a future build; it is not necessary for every license issued with the same key. Existing customer installations require a software update to trust a newly configured key. The separate `prepare_public_key.py` command-line interface can also verify a pair and print its public entry without modifying files.
@@ -76,7 +82,7 @@ Start the interface from the repository root with:
 
 Choose **Generate key pair**, select **Test** or **Production**, and supply and confirm a passphrase of at least 12 characters. The tool creates the pair in the matching `Licensing/keys/` folder without overwriting existing files. Keep the passphrase separate from the private key.
 
-Choose **Issue license**, enter the customer name and machine ID, select `PERPETUAL` or `TRIAL`, and select the private key and registry database. The registry may be the default `Licensing/registry.db`, another `.db` directly in `Licensing/`, or a file outside the repository; the tool creates it on first issuance if it does not exist. A trial's **Valid through** date is in UTC and remains valid through that calendar date; expiry is the following midnight UTC. Enter the private-key passphrase when prompted. The issuer derives the key ID from the public key and generates the issue time and license ID; customer information is not read from `config.py`.
+Choose **Issue license**, enter the customer name, select `PERPETUAL`, `TRIAL`, or `DEMO`, and select the private key and registry database. A machine ID is required for trial and perpetual licenses and disabled for demo. The registry may be the default `Licensing/registry.db`, another `.db` directly in `Licensing/`, or a file outside the repository; the tool creates it on first issuance if it does not exist. A trial or demo's **Valid through** date is in UTC and remains valid through that calendar date; expiry is the following midnight UTC. Enter the private-key passphrase when prompted. The issuer derives the key ID from the public key and generates the issue time and license ID; customer information is not read from `config.py`. In the registry, an empty machine ID represents a demo license.
 
 The interface exports the license to `Licensing/Issued_licenses/`, using a sanitized customer name and the computer's local date and time, for example `anumani_27112026063411.lic` (day, month, year, hour, minute, second). If that name already exists, a numeric suffix is added. The interface displays the resulting path and will not overwrite an existing file. License files are ignored by Git but still need appropriate access controls. Customer import validates the selected `.lic` file and saves it as `license.lic` regardless of its original filename.
 

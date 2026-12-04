@@ -124,6 +124,21 @@ class ActivationTests(unittest.TestCase):
         self.assertEqual(dialog.error_label.text(), '')
         self.assertEqual(self.destination.read_bytes(), self.source.read_bytes())
 
+    def test_demo_import_when_machine_identifier_unavailable(self):
+        self.payload.update(license_type='DEMO', machine_id=None)
+        self.source.write_bytes(self.sign())
+        unavailable = lambda **_: MachineIdResult(MachineStatus.IDENTIFIER_UNAVAILABLE)
+        def no_machine(data, keys):
+            return validate_license_bytes(data, keys, now=NOW, machine_id_factory=unavailable)
+        dialog = ActivationDialog(self.keys, license_path=self.destination,
+                                  machine_id_factory=unavailable,
+                                  importer=lambda src, dst, keys: import_license(src, dst, keys, validator=no_machine))
+        self.addCleanup(dialog.close)
+        self.assertFalse(dialog.copy_button.isEnabled())
+        dialog.import_selected(self.source)
+        self.assertEqual(dialog.result(), QDialog.Accepted)
+        self.assertEqual(self.destination.read_bytes(), self.source.read_bytes())
+
     def test_dialog_invalid_license_does_not_accept(self):
         self.source.write_bytes(b'bad')
         dialog = self.dialog()

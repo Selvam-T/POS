@@ -45,6 +45,7 @@ __pycache__/
 *.key
 /Licensing/*.bin
 /Licensing/keys/**/*.bin
+/Licensing/keys/passphrases.local.md
 /Licensing/*.db
 /Exploration/QR_announce_test/
 /Exploration/Printer/*.exe

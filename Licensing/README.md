@@ -40,6 +40,40 @@ private key, passphrase, and registry. Losing the private key or its passphrase
 prevents issuing new licenses with that key; losing the registry loses its
 issuance history unless restored from backup.
 
+## Moving to another developer computer
+
+GitHub does not contain the following ignored local files. Keep secure backups
+and restore the files you need after cloning the repository:
+
+- `Licensing/keys/test/` and `Licensing/keys/production/`: the private `.pem`
+  and matching public `.bin` files. They are not tied to a computer and remain
+  valid on the replacement machine. Store each private-key passphrase securely
+  and separately; it is not in Git or in the public key.
+- `Licensing/registry.db` and any other licensing registry databases: issuance
+  history and the signed license records used for support and re-export. Close
+  the issuer before copying a registry, or use a SQLite-aware backup.
+- `Licensing/Issued_licenses/*.lic`: retained exported copies of licenses. The
+  registry can re-export licenses recorded in it if those copies are missing.
+- `Development/license/license.lic`: the locally installed development license,
+  if needed. A machine-bound trial or perpetual license for the old computer
+  will not normally validate on the new one; issue a license for the new
+  machine ID. An unexpired demo license is not machine-bound.
+
+Other ignored local project data includes `Development/db/`,
+`Development/runtime_data/`, `Development/backups/`, and `Development/live_logs/`.
+Back up the databases, runtime data, and backups you need separately; logs are
+optional for troubleshooting. Copy SQLite databases safely, including committed
+WAL data, using a SQLite-aware backup or after all connections are closed.
+Local `.env` files and credential or token files are also ignored if used; move
+only those needed, using appropriate security. `.venv/` is ignored and should be
+recreated and dependencies installed on the new computer. Generated build and
+release outputs are ignored and can be rebuilt or retained separately if needed.
+
+On the new computer, restore the key files to their original folders and the
+registry to its intended location. Verify the key pair in the issuer, then
+apply the appropriate public key before running or building the POS. Keep the
+production private key and passphrase out of customer installations.
+
 One production key pair normally serves all customers: the developer uses the
 same production private key to sign each customer's separate `.lic` containing
 their details and machine ID. The matching production public key is included in
@@ -62,15 +96,14 @@ environment. Install the dependencies in `Development/requirements.txt` first.
    `Licensing/keys/test/` or `Licensing/keys/production/`. It does not
    overwrite existing keys. Preserve the pair; do not generate one per customer.
 
-2. **Prepare the trusted key.** In **Prepare trusted key**, select **Test** or **Production**, click **Load
-   profile**, then **Verify key pair**, and enter the
+2. **Prepare the trusted key.** In **Prepare trusted key**, select **Test** or **Production** to load its key paths, click **Verify key pair**, and enter the
    passphrase. Review the displayed key ID and existing trusted key IDs, then
    click **Apply trusted key** and confirm. This replaces the trusted-key
    mapping in `Development/src/modules/licensing/trusted_keys.py` with the
    selected public key. The private key and passphrase are not written there.
 
    Changing the selection alone does not change the trusted key:
-   load, verify and apply it.
+   verify and apply it.
    Do this once for each key used by a given POS source configuration: use the
    test pair for development testing; switch to the separate production pair
    before building a customer release. Rebuild the customer application after
@@ -85,11 +118,18 @@ environment. Install the dependencies in `Development/requirements.txt` first.
 
 3. **Issue a customer license.** Run `issuer.py` again if the window is closed.
    In **Issue license**, enter the customer name and the machine ID supplied by
-   the customer, select `PERPETUAL` or `TRIAL`, and select the registry and the
+   the customer for a machine-bound license, select `PERPETUAL`, `TRIAL`, or
+   `DEMO`, and select the registry and the
    private key corresponding to the public key trusted by the customer build.
-   For a trial, select the final valid UTC date. The issuer asks for the key
+   For a trial or demo, select the final valid UTC date. Demo requires no machine
+   ID and can be copied to any computer until expiry. The issuer asks for the key
    passphrase, signs and records the license, and exports a `.lic` file to
    `Issued_licenses/`. Provide that file to the customer for activation.
+
+   A demo may be signed with the test or production private key, depending on
+   the POS application receiving it. Use the test private key when that POS
+   trusts the test public key; use the production private key when it trusts
+   the production public key. The license type does not select the signing key.
 
 4. **Check a license when needed.** In **Check license**, select the `.lic` and
    corresponding public `.bin`. The check uses the current computer's machine

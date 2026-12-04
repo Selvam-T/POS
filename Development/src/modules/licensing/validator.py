@@ -97,28 +97,35 @@ def validate_license_bytes(data, public_keys, *, now=None, machine_id_factory=ge
             if not isinstance(value, str) or not value.strip() or len(value) > 256:
                 return result(ValidationStatus.MALFORMED)
         machine = document['machine_id']
-        match = MACHINE_ID.fullmatch(machine) if isinstance(machine, str) else None
-        if not match:
-            return result(ValidationStatus.MALFORMED)
         issued = _timestamp(document['issued_at'])
         kind, expires = document['license_type'], document['expires_at']
         if kind == 'PERPETUAL':
             if expires is not None:
                 return result(ValidationStatus.MALFORMED)
-        elif kind == 'TRIAL':
+        elif kind in ('TRIAL', 'DEMO'):
             expires = _timestamp(expires)
             if expires <= issued:
                 return result(ValidationStatus.MALFORMED)
         else:
             return result(ValidationStatus.MALFORMED)
+        if kind == 'DEMO':
+            if machine is not None:
+                return result(ValidationStatus.MALFORMED)
+            match = None
+        else:
+            match = MACHINE_ID.fullmatch(machine) if isinstance(machine, str) else None
+            if not match:
+                return result(ValidationStatus.MALFORMED)
         current = now if now is not None else datetime.now(timezone.utc)
         if not isinstance(current, datetime) or current.tzinfo is None or current.utcoffset() is None:
             raise ValueError('Clock must be timezone-aware')
         current = current.astimezone(timezone.utc)
         if current < issued:
             return result(ValidationStatus.NOT_YET_VALID)
-        if kind == 'TRIAL' and current >= expires:
+        if kind in ('TRIAL', 'DEMO') and current >= expires:
             return result(ValidationStatus.EXPIRED)
+        if kind == 'DEMO':
+            return result(ValidationStatus.VALID)
         generated = machine_id_factory(source=Source(match.group(1)))
         if generated.status != MachineStatus.OK or not isinstance(generated.machine_id, str):
             return result(ValidationStatus.MACHINE_ID_UNAVAILABLE)

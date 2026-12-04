@@ -51,6 +51,27 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(data['expires_at'], '2099-12-31T00:00:00Z')
         self.assertEqual(data['key_id'], issuer.key_id_for_private_key(self.private, 'test-passphrase-only'))
 
+    def test_demo_issue_needs_date_but_no_machine_id(self):
+        self.window.customer.setText('Demo')
+        self.window.registry.setText(str(self.root / 'registry.db'))
+        self.window.private.setText(str(self.private))
+        self.window.kind.setCurrentText('DEMO')
+        self.assertFalse(self.window.machine.isEnabled())
+        self.assertFalse(self.window.expiry.isHidden())
+        self.window.expiry.setDate(QDate(2099, 12, 30))
+        with patch.object(self.window, '_password', return_value='test-passphrase-only'), \
+             patch.object(issuer, 'ISSUED_LICENSES', self.root), \
+             patch.object(gui.QMessageBox, 'information'), \
+             patch.object(gui.QMessageBox, 'warning') as warning:
+            self.window.issue_license()
+            warning.assert_not_called()
+        data = json.loads(next(self.root.glob('*.lic')).read_text(encoding='utf-8'))
+        self.assertEqual(data['license_type'], 'DEMO')
+        self.assertIsNone(data['machine_id'])
+        self.assertEqual(data['expires_at'], '2099-12-31T00:00:00Z')
+        self.window.kind.setCurrentText('TRIAL')
+        self.assertTrue(self.window.machine.isEnabled())
+
     def test_missing_inputs_do_not_issue(self):
         with patch.object(gui.QMessageBox, 'warning') as warning:
             self.window.issue_license()
@@ -141,16 +162,17 @@ class GuiTests(unittest.TestCase):
             self.assertEqual(keys, {issuer.key_id_for_public_key(self.public.read_bytes()): self.public.read_bytes().hex()})
             self.assertFalse(self.window.apply_key_action.isEnabled())
 
-    def test_load_selected_profile_populates_key_paths(self):
-        profile = {'PRODUCTION_PUBLIC_KEY': self.public, 'PRODUCTION_PRIVATE_KEY': self.private}
-        self.window.profile_selection.setCurrentText('Production')
+    def test_selected_profile_automatically_populates_key_paths(self):
+        profile = {'PRODUCTION_PUBLIC_KEY': self.public, 'PRODUCTION_PRIVATE_KEY': self.private,
+                   'TEST_PUBLIC_KEY': self.root / 'test.bin', 'TEST_PRIVATE_KEY': self.root / 'test.pem'}
         with patch.object(gui.key_profile, 'read_profile', return_value=profile):
-            self.window.load_key_profile()
-        self.assertEqual(self.window.prepare_public.text(), str(self.public))
-        self.assertEqual(self.window.prepare_private.text(), str(self.private))
-        self.assertIn('PRODUCTION', self.window.profile_label.text())
-        self.window.profile_selection.setCurrentText('Test')
-        self.assertEqual(self.window.prepare_public.text(), '')
+            self.window.profile_selection.setCurrentText('Production')
+            self.assertEqual(self.window.prepare_public.text(), str(self.public))
+            self.assertEqual(self.window.prepare_private.text(), str(self.private))
+            self.assertIn('PRODUCTION', self.window.profile_label.text())
+            self.window.apply_key_action.setEnabled(True)
+            self.window.profile_selection.setCurrentText('Test')
+            self.assertEqual(self.window.prepare_public.text(), str(profile['TEST_PUBLIC_KEY']))
         self.assertFalse(self.window.apply_key_action.isEnabled())
 
     def test_check_license_uses_selected_public_key_and_local_machine(self):

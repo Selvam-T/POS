@@ -92,7 +92,10 @@ def _load_key(path, password):
 def issue(registry_path, private_path, password, *, customer, machine_id,
           license_type, expires_at, key_id, license_id=None, replaces=None, now=None):
     """Sign, self-validate and record. Export separately with export_license."""
-    if not isinstance(machine_id, str) or not MACHINE_ID.fullmatch(machine_id):
+    if license_type == 'DEMO':
+        if machine_id is not None:
+            raise ValueError('Demo licenses must not include a machine ID')
+    elif not isinstance(machine_id, str) or not MACHINE_ID.fullmatch(machine_id):
         raise ValueError('Invalid machine ID')
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
@@ -117,7 +120,7 @@ def issue(registry_path, private_path, password, *, customer, machine_id,
           (license_id, customer_name, machine_id, license_type, issued_at, expires_at,
            key_id, status, replaces_license_id, license_json)
           VALUES (?, ?, ?, ?, ?, ?, ?, 'ISSUED', ?, ?)''',
-          (license_id, customer, machine_id, license_type, payload['issued_at'], expires_at,
+          (license_id, customer, machine_id if machine_id is not None else '', license_type, payload['issued_at'], expires_at,
            key_id, replaces, data))
     return license_id
 
@@ -128,7 +131,7 @@ def lookup(registry_path, license_id):
                          (license_id,)).fetchone()
     if row is None:
         raise ValueError('License ID not found in registry')
-    return row
+    return (row[0], row[1] or None, row[2])
 
 
 def export_license(registry_path, license_id, output):
@@ -184,7 +187,7 @@ def main(argv=None):
     new.add_argument('--customer')
     new.add_argument('--machine-id')
     new.add_argument('--from-license', help='Reuse customer and machine ID from a registry record')
-    new.add_argument('--expires-at', help='UTC timestamp YYYY-MM-DDTHH:MM:SSZ (trial only)')
+    new.add_argument('--expires-at', help='UTC timestamp YYYY-MM-DDTHH:MM:SSZ (trial or demo)')
     new.add_argument('--license-id', help='Optional unique ID; generated if omitted')
     export = commands.add_parser('export', help='Export a previously recorded license')
     export.add_argument('--registry', required=True)
@@ -215,8 +218,8 @@ def main(argv=None):
                     raise ValueError('Use either --from-license or --customer and --machine-id')
                 customer, machine, _ = lookup(args.registry, args.from_license)
             else:
-                if not args.customer or not args.machine_id:
-                    raise ValueError('Provide --customer and --machine-id, or --from-license')
+                if not args.customer or (args.type != 'DEMO' and not args.machine_id):
+                    raise ValueError('Provide --customer and, except for DEMO, --machine-id; or use --from-license')
                 customer, machine = args.customer, args.machine_id
             password = getpass.getpass('Private key passphrase: ')
             license_id = issue(args.registry, args.private, password, customer=customer,

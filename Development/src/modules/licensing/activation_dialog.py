@@ -57,7 +57,8 @@ class ActivationDialog(QDialog):
         content = QVBoxLayout(card)
         content.setContentsMargins(24, 22, 24, 22)
         content.setSpacing(12)
-        instruction = QLabel('Send your machine ID to SelvamPOS support, then import the license file you receive.')
+        instruction = QLabel('For a machine-bound license, send your machine ID to SelvamPOS support. '
+                             'Import the license file you receive; demo licenses do not require a machine ID.')
         instruction.setObjectName('activationInstruction')
         instruction.setWordWrap(True)
         content.addWidget(instruction)
@@ -100,7 +101,8 @@ class ActivationDialog(QDialog):
                     initial_status, 'The license could not be verified. Please contact SelvamPOS support.'))
         else:
             self.copy_button.setEnabled(False)
-            self.error_label.setText(ERROR_MESSAGES[ValidationStatus.MACHINE_ID_UNAVAILABLE])
+            self.error_label.setText(ERROR_MESSAGES[ValidationStatus.MACHINE_ID_UNAVAILABLE] +
+                                     ' A demo license can still be imported.')
 
     def copy_request(self):
         machine_id = self.machine_id_field.text()

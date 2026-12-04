@@ -198,7 +198,7 @@ class IssuerWindow(QWidget):
         note.setWordWrap(True)
         layout.addWidget(title)
         layout.addWidget(note)
-        self.profile_label = QLabel('Choose a profile and load its key paths.')
+        self.profile_label = QLabel('Key paths are loaded for the selected profile.')
         self.profile_label.setObjectName('helperText')
         self.profile_label.setWordWrap(True)
         layout.addWidget(self.profile_label)
@@ -224,10 +224,6 @@ class IssuerWindow(QWidget):
         layout.addStretch()
         row = QHBoxLayout()
         row.addStretch()
-        self.load_profile_action = QPushButton('Load profile')
-        self.load_profile_action.setObjectName('issueAction')
-        self.load_profile_action.clicked.connect(self.load_key_profile)
-        row.addWidget(self.load_profile_action)
         self.prepare_action = QPushButton('Verify key pair')
         self.prepare_action.setObjectName('issueAction')
         self.prepare_action.clicked.connect(self.prepare_trusted_key)
@@ -243,6 +239,7 @@ class IssuerWindow(QWidget):
         self.prepare_public.textChanged.connect(self._clear_prepared_key)
         self.prepare_private.textChanged.connect(self._clear_prepared_key)
         self.profile_selection.currentIndexChanged.connect(self._profile_selection_changed)
+        self.load_key_profile()
         outer.addWidget(card)
         return page
 
@@ -261,7 +258,7 @@ class IssuerWindow(QWidget):
         self.prepare_public.clear()
         self.prepare_private.clear()
         self._clear_prepared_key()
-        self.profile_label.setText('Click Load profile to load the selected key paths.')
+        self.load_key_profile()
 
     def _pick_prepare_key(self, field, file_filter):
         path, _ = QFileDialog.getOpenFileName(self, 'Select key', str(issuer.ROOT / 'Licensing'), file_filter)
@@ -336,7 +333,7 @@ class IssuerWindow(QWidget):
         self.machine = self._prepare_field(QLineEdit())
         self.machine.setPlaceholderText('Target machine identifier')
         self.kind = self._prepare_field(ArrowComboBox())
-        self.kind.addItems(['PERPETUAL', 'TRIAL'])
+        self.kind.addItems(['PERPETUAL', 'TRIAL', 'DEMO'])
         self.expiry = self._prepare_field(ArrowDateEdit(_utc_today().addDays(30)))
         self.expiry.setMinimumDate(_utc_today())
         self.expiry.setMaximumDate(QDate(9999, 12, 30))
@@ -470,7 +467,8 @@ class IssuerWindow(QWidget):
         return row
 
     def _show_expiry(self, kind):
-        visible = kind == 'TRIAL'
+        visible = kind in ('TRIAL', 'DEMO')
+        self.machine.setEnabled(kind != 'DEMO')
         if visible:
             self.expiry.setMinimumDate(_utc_today())
         self.expiry.setVisible(visible)
@@ -613,9 +611,10 @@ class IssuerWindow(QWidget):
         try:
             customer, machine = self.customer.text().strip(), self.machine.text().strip()
             registry, private = self.registry.text().strip(), self.private.text().strip()
+            kind = self.kind.currentText()
             missing = [(label, widget) for label, widget, value in (
                 ('Customer name', self.customer, customer),
-                ('Machine ID', self.machine, machine),
+                ('Machine ID', self.machine, machine if kind != 'DEMO' else 'not required'),
                 ('Registry', self.registry, registry),
                 ('Private key', self.private, private),
             ) if not value]
@@ -634,18 +633,17 @@ class IssuerWindow(QWidget):
                     'Customer name must be 256 characters or fewer.'
                 )
                 return
-            if not issuer.MACHINE_ID.fullmatch(machine):
+            if kind != 'DEMO' and not issuer.MACHINE_ID.fullmatch(machine):
                 self._warn_field(
                     self.machine,
                     'Invalid machine ID',
                     'Enter a valid machine ID matching the expected format.'
                 )
                 return
-            kind = self.kind.currentText()
-            if kind not in ('PERPETUAL', 'TRIAL'):
-                self._warn_field(self.kind, 'Invalid license type', 'Select PERPETUAL or TRIAL.')
+            if kind not in ('PERPETUAL', 'TRIAL', 'DEMO'):
+                self._warn_field(self.kind, 'Invalid license type', 'Select PERPETUAL, TRIAL or DEMO.')
                 return
-            if kind == 'TRIAL':
+            if kind in ('TRIAL', 'DEMO'):
                 if not self.expiry.date().isValid():
                     self._warn_field(self.expiry, 'Invalid expiry date', 'Select a valid UTC expiration date.')
                     return
@@ -653,7 +651,7 @@ class IssuerWindow(QWidget):
                     self._warn_field(
                         self.expiry,
                         'Invalid expiry date',
-                        'Trial expiration date cannot be before today in UTC.'
+                        'Expiration date cannot be before today in UTC.'
                     )
                     return
             try:
@@ -687,11 +685,11 @@ class IssuerWindow(QWidget):
                 QMessageBox.warning(self, 'Passphrase', 'Enter the private key passphrase.')
                 return
             # Date picker represents the last valid UTC date; expiry is next midnight.
-            expires = self.expiry.date().addDays(1).toString('yyyy-MM-dd') + 'T00:00:00Z' if kind == 'TRIAL' else None
+            expires = self.expiry.date().addDays(1).toString('yyyy-MM-dd') + 'T00:00:00Z' if kind in ('TRIAL', 'DEMO') else None
             try:
                 key_id = issuer.key_id_for_private_key(private, password)
                 license_id = issuer.issue(registry, private, password, customer=customer,
-                                          machine_id=machine, license_type=kind,
+                                          machine_id=None if kind == 'DEMO' else machine, license_type=kind,
                                           expires_at=expires, key_id=key_id)
             except (OSError, ValueError, TypeError, sqlite3.Error) as exc:
                 QMessageBox.warning(self, 'License not issued', str(exc))

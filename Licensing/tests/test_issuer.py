@@ -46,6 +46,33 @@ class IssuerTests(unittest.TestCase):
         self.assertEqual(validate_license_file(path, keys, now=NOW, machine_id_factory=fake_machine).status,
                          ValidationStatus.INVALID_SIGNATURE)
 
+    def test_demo_works_with_existing_registry_and_can_be_reexported(self):
+        self.issue()
+        self.issue(license_id='demo', license_type='DEMO', machine_id=None)
+        self.assertEqual(issuer.lookup(self.db, 'demo')[:2], ('Test Shop', None))
+        path = self.root / 'demo.lic'
+        issuer.export_license(self.db, 'demo', path)
+        document = json.loads(path.read_text(encoding='utf-8'))
+        self.assertIsNone(document['machine_id'])
+        self.assertEqual(document['license_type'], 'DEMO')
+        def fail_if_queried(**_):
+            self.fail('Demo validation must not query the machine')
+        result = validate_license_file(path, {'test-key': self.public.read_bytes()}, now=NOW,
+                                       machine_id_factory=fail_if_queried)
+        self.assertEqual(result.status, ValidationStatus.VALID)
+        with self.assertRaises(ValueError):
+            self.issue(license_id='bad-demo', license_type='DEMO', machine_id=MACHINE_ID)
+
+    def test_cli_issues_demo_without_machine_id(self):
+        with patch.object(issuer, 'ISSUED_LICENSES', self.root), \
+             patch('issuer.getpass.getpass', return_value=PASSWORD):
+            self.assertEqual(issuer.main(['issue', '--registry', str(self.db), '--private', str(self.private),
+                                          '--key-id', 'test-key', '--type', 'DEMO', '--customer', 'Demo',
+                                          '--expires-at', '2099-12-31T00:00:00Z']), 0)
+        document = json.loads(next(self.root.glob('*.lic')).read_text(encoding='utf-8'))
+        self.assertIsNone(document['machine_id'])
+        self.assertEqual(document['license_type'], 'DEMO')
+
     def test_duplicate_id_is_rejected_and_reissue_uses_registry(self):
         self.issue()
         with self.assertRaises(sqlite3.IntegrityError):

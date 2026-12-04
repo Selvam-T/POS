@@ -86,6 +86,24 @@ class LicenseValidatorTests(unittest.TestCase):
             return MachineIdResult(Status.OK, self.payload['machine_id'])
         self.assertEqual(self.validate(self.signed(), machine_id_factory=board), V.VALID)
 
+    def test_demo_is_signed_expiring_and_machine_independent(self):
+        self.payload.update(license_type='DEMO', machine_id=None)
+        data = self.signed()
+        def no_machine(**_):
+            self.fail('Demo validation must not query a machine identifier')
+        for machine_factory in (no_machine, lambda **_: MachineIdResult(Status.IDENTIFIER_UNAVAILABLE)):
+            self.assertEqual(self.validate(data, machine_id_factory=machine_factory), V.VALID)
+        self.assertEqual(self.validate(data, now=datetime(2026, 12, 1, tzinfo=timezone.utc)), V.EXPIRED)
+        self.assertEqual(self.validate(data, now=datetime(2026, 10, 31, tzinfo=timezone.utc)), V.NOT_YET_VALID)
+        modified = json.loads(data)
+        modified['expires_at'] = '2030-01-01T00:00:00Z'
+        self.assertEqual(self.validate(json.dumps(modified).encode()), V.INVALID_SIGNATURE)
+        for machine in ('', ID):
+            self.payload['machine_id'] = machine
+            self.assertEqual(self.validate(self.signed()), V.MALFORMED)
+        self.payload.update(machine_id=None, expires_at=None)
+        self.assertEqual(self.validate(self.signed()), V.MALFORMED)
+
     def test_expiry_and_issued_boundaries(self):
         self.assertEqual(self.validate(self.signed(), now=datetime(2026, 12, 1, tzinfo=timezone.utc)), V.EXPIRED)
         self.assertEqual(self.validate(self.signed(), now=datetime(2026, 10, 31, tzinfo=timezone.utc)), V.NOT_YET_VALID)
