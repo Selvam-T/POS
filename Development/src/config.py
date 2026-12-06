@@ -4,6 +4,59 @@ import sys
 
 
 # -----------------------------------------------------------------------------
+# Build and client configuration: review before creating a customer installer
+# -----------------------------------------------------------------------------
+# Release metadata and customer identity. APP_VERSION uses major.minor.patch.
+APP_VERSION = '1.0.1'
+DEVELOPER_NAME = 'SelvamPOS'
+COMPANY_NAME = 'ANUMANI TRADING PTE LTD'
+ADDRESS_LINE_1 = 'BLK 77 INDUS RD, #01-501'
+ADDRESS_LINE_2 = 'INDUS GARDEN SINGAPORE'
+
+# Starter database in Development/db and login image in src/assets/images.
+DATABASE_FILENAME = 'Anumani.db'
+LOGIN_LOGO_FILENAME = 'anumani_logo.png'
+
+# Production mode sets hardware defaults. Overrides may be None, True or False.
+PRODUCTION_MODE = True
+PRINTER_OVERRIDE = None
+CASH_DRAWER_OVERRIDE = None
+# None follows the mode; alternatives are 'off', 'same_screen' and 'second_screen'.
+CUSTOMER_DISPLAY_MODE_OVERRIDE = None
+VEG_KG_MANUAL_GRAMS_FALLBACK = True
+BARCODE_SCANNER_TRACE_ENABLED = True
+
+# Printer, drawer and customer-display settings; review against client hardware.
+PRINTER_IP = '192.168.0.10'
+PC_IP = '192.168.0.5'
+SUBNET_MASK = '255.255.255.0'
+PRINTER_PORT = 9100
+CASH_DRAWER_PIN = 2
+CASH_DRAWER_TIMEOUT = 10.0
+CUSTOMER_SCREEN_INDEX = 1
+CUSTOMER_SCREEN_WIDTH = 1280
+CUSTOMER_SCREEN_HEIGHT = 800
+# When True, the QR image in src/assets/images is displayed instead of a generated QR.
+CUSTOMER_DISPLAY_USE_STATIC_QR_IMAGE = True
+CUSTOMER_DISPLAY_QR_IMAGE_FILENAME = 'AnumaniQR.png'
+
+# PayNow recipient and payment details: verify these belong to the client.
+# Lowercase names are part of the existing QR generator API.
+merchant_name = 'Anumani Trading Pte Ltd'
+merchant_city = 'Singapore'
+country_code = 'SG'
+currency = 'SGD'
+paynow_proxy_type = 'UEN'
+paynow_proxy_value = '201940352W'
+paynow_proxy_suffix = '888'  # Three-digit bank intermediary code.
+paynow_editable_amount_indicator = '1'
+transaction_id = '20270707103059'
+bill_reference = 'EPOSSPSW74Y0GVMXU2RYWM33'
+mcc = '0000'
+logo = 'paynow_logo.png'
+
+
+# -----------------------------------------------------------------------------
 # Deployment paths
 # -----------------------------------------------------------------------------
 
@@ -54,8 +107,6 @@ LICENSE_FILENAME = 'license.lic'
 LICENSE_PATH = os.path.join(LICENSE_DIR, LICENSE_FILENAME)
 LICENSE_EXPIRED_MESSAGE = 'License expired. Please contact SelvamPOS support.'
 
-DATABASE_FILENAME = 'Anumani.db'
-LOGIN_LOGO_FILENAME = 'anumani_logo.png'
 ERROR_LOG_FILENAME = 'error.log'
 
 # Existing modules still use this alias for runtime resource paths.
@@ -71,22 +122,9 @@ JSON_DATA_DIR = os.path.join(DATA_DIR, 'json')
 APPDATA_DIR = JSON_DATA_DIR
 ADS_DIR = os.path.join(DATA_DIR, 'ads')
 
-# Single source for the application release version.
-# Use semantic versioning: major.minor.patch.
-# Examples: 1.0.0 first release, 1.1.0 feature release, 1.1.1 bug fix.
-APP_VERSION = '1.0.0'
-
-# Application Metadata
-DEVELOPER_NAME = 'SelvamPOS'
-
 # -----------------------------------------------------------------------------
-# Business identity and localization
+# Localization
 # -----------------------------------------------------------------------------
-
-COMPANY_NAME = 'ANUMANI TRADING PTE LTD'
-ADDRESS_LINE_1 = 'BLK 77 INDUS RD, #01-501'
-ADDRESS_LINE_2 = 'INDUS GARDEN SINGAPORE'
-
 
 DATE_FMT = 'd MMM yyyy'
 DAY_FMT = 'ddd'
@@ -114,24 +152,16 @@ GREETING_SELECTED = 'Thanks for shopping with us!'
 # Development / production switchboard
 # -----------------------------------------------------------------------------
 
-# Set True for production build; False for development.
-PRODUCTION_MODE = True     # --> 1. Update True or False
-
-# None follows PRODUCTION_MODE; True/False overrides each hardware feature.
-# Enable only when the corresponding hardware is configured and tested.
-PRINTER_OVERRIDE = None  # --> 2. Update None, True or False
-CASH_DRAWER_OVERRIDE = None  # --> 3. Update None, True or False
+# Resolve printer and drawer settings from the build configuration above.
+# None follows PRODUCTION_MODE; True or False overrides it.
 for _name in ('PRINTER_OVERRIDE', 'CASH_DRAWER_OVERRIDE'):
     if globals()[_name] is not None and type(globals()[_name]) is not bool:
         raise ValueError(f'{_name} must be None, True, or False')
 ENABLE_PRINTER_PRINT = PRODUCTION_MODE if PRINTER_OVERRIDE is None else PRINTER_OVERRIDE
 ENABLE_CASH_DRAWER = PRODUCTION_MODE if CASH_DRAWER_OVERRIDE is None else CASH_DRAWER_OVERRIDE
 
-# None defaults to same_screen in development, second_screen in production.
-# off: customer display disabled. 
-# same_screen: One monitor with 2 windows for cashier and customer display.
-# second_screen: Two monitor setup for cashier and customer display (fullscreeen).
-CUSTOMER_DISPLAY_MODE_OVERRIDE = None  # --> 4. Update None, 'off', 'same_screen', or 'second_screen'
+# Resolve the customer display mode from the override and production mode.
+# None selects same_screen in development and second_screen in production.
 CUSTOMER_DISPLAY_MODE = (
     ('second_screen' if PRODUCTION_MODE else 'same_screen')
     if CUSTOMER_DISPLAY_MODE_OVERRIDE is None else CUSTOMER_DISPLAY_MODE_OVERRIDE
@@ -155,18 +185,12 @@ SCANNER_LONG_CODE_MIN_LENGTH = 8
 SCANNER_UI_SETTLE_MS = 30
 SCANNER_UI_SUPPRESS_SECONDS = 0.90
 
-# --------------------------------------------------------------------------------------------
-# Vegetable scale fallback: use only when weighing scale hardware is not installed/ready.
-# --------------------------------------------------------------------------------------------
-VEG_KG_MANUAL_GRAMS_FALLBACK = True  # True lets cashier enter KG vegetables as whole grams.
-
 # -----------------------------------------------------------------------------
-# Diagnostics in Anumani production
+# Barcode scanner diagnostics
 # -----------------------------------------------------------------------------
 # Temporary production barcode-scanner trace. This is deliberately independent
 # of error.log and the Diagnostics menu, and may be removed after the intermittent
 # scan-loss fault has been captured.
-BARCODE_SCANNER_TRACE_ENABLED = True
 BARCODE_SCANNER_TRACE_FILENAME = 'barcode_scanner_trace.log'
 BARCODE_SCANNER_TRACE_PATH = os.path.join(LOGS_DIR, BARCODE_SCANNER_TRACE_FILENAME)
 BARCODE_SCANNER_TRACE_MAX_BYTES = 1 * 1024 * 1024
@@ -296,37 +320,10 @@ RECEIPT_ITEM_PRICE_WIDTH = 6  # Item unit-price column.
 RECEIPT_GAP = 1
 RECEIPT_PRINTER_FONT = 'a'  # ESC/POS receipt font: 'a' or 'b'.
 
-# Lowercase names are retained because qr_generator imports this public API.
-merchant_name = 'Anumani Trading Pte Ltd'
-merchant_city = 'Singapore'
-country_code = 'SG'
-currency = 'SGD'
-paynow_proxy_type = 'UEN'
-paynow_proxy_value = '201940352W'
-paynow_proxy_suffix = '888' # The 3-digit voice box bank intermediary (EPOS) code
-paynow_editable_amount_indicator = '1'  # Tag 26, Sub-tag 03 = '1'
-transaction_id = '20270707103059'        # Tag 04 payload
-bill_reference = 'EPOSSPSW74Y0GVMXU2RYWM33'
-mcc = '0000'
-
 error_correction = 'H'
 box_size = 10
 border = 3
 expiry_seconds = 600
-logo = 'paynow_logo.png'
-
-
-# -----------------------------------------------------------------------------
-# Printer and cash drawer hardware
-# -----------------------------------------------------------------------------
-
-PRINTER_IP = '192.168.0.10'
-PC_IP = '192.168.0.5'
-SUBNET_MASK = '255.255.255.0'
-PRINTER_PORT = 9100
-
-CASH_DRAWER_PIN = 2
-CASH_DRAWER_TIMEOUT = 10.0
 
 # -----------------------------------------------------------------------------
 # Customer display and advertisements
@@ -339,16 +336,8 @@ REQ_HEIGHT = 800
 REQ_RATIO = REQ_WIDTH / REQ_HEIGHT
 ADS_SIZE_TOLERANCE_PCT = 2.5
 
-CUSTOMER_SCREEN_INDEX = 1
-CUSTOMER_SCREEN_WIDTH = 1280 #1536
-CUSTOMER_SCREEN_HEIGHT = 800 #900
-
 CUSTOMER_DISPLAY_IDLE_TIMEOUT = 4
 CUSTOMER_DISPLAY_IDLE_AD_INTERVAL = 6
 
 CUSTOMER_DISPLAY_DATE_FMT = '%#d %b %Y'
 CUSTOMER_DISPLAY_TIME_FMT = TIME_FMT
-
-# Static QR image option for Screen 2; False keeps generated PayNow QR rendering.
-CUSTOMER_DISPLAY_USE_STATIC_QR_IMAGE = True
-CUSTOMER_DISPLAY_QR_IMAGE_FILENAME = 'eposQR.png'

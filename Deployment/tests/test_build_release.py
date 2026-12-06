@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / 'build_release.bat'
+SCRIPT = Path(__file__).resolve().parents[1] / 'launchers' / 'build_release.bat'
 
 
 @unittest.skipUnless(sys.platform == 'win32', 'Windows batch workflow')
@@ -66,6 +66,16 @@ class CombinedReleaseTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual(calls, [])
         self.assertIn('Usage:', result.stdout)
+
+    def test_actual_launchers_find_project_scripts_from_another_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for name in ('build_release.bat', 'build_exe.bat', 'build_installer.bat'):
+                with self.subTest(name=name):
+                    path = SCRIPT.parent / name
+                    result = subprocess.run([os.environ['COMSPEC'], '/d', '/c', str(path), '--help'],
+                                            cwd=directory, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn('usage:', result.stdout.lower())
 
 
 if __name__ == '__main__':

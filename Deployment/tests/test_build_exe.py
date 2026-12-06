@@ -36,7 +36,13 @@ class BuildModeTests(unittest.TestCase):
             trusted.write_text(f'_PUBLIC_KEYS_HEX = {{{key_id!r}: {prod_key.hex()!r}}}')
             builder.validate_production_license_key(root)
             trusted.write_text('_PUBLIC_KEYS_HEX = {}')
-            with self.assertRaisesRegex(ValueError, 'does not match'):
+            with self.assertRaisesRegex(ValueError, 'exactly one trusted key'):
+                builder.validate_production_license_key(root)
+            trusted.write_text("_PUBLIC_KEYS_HEX = {'wrong-id': '00'}")
+            with self.assertRaisesRegex(ValueError, 'ID mismatch'):
+                builder.validate_production_license_key(root)
+            trusted.write_text(f'_PUBLIC_KEYS_HEX = {{{key_id!r}: "00"}}')
+            with self.assertRaisesRegex(ValueError, 'value does not match'):
                 builder.validate_production_license_key(root)
             (prod_dir / 'production-public.bin').write_bytes(test_key)
             with self.assertRaisesRegex(ValueError, 'must be different'):

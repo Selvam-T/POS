@@ -1,55 +1,56 @@
-# SelvamPOS release builds
+# SelvamPOS build guide
 
-## Build a release
+This guide is for the developer preparing SelvamPOS builds on a Windows computer.
+Use the build launcher to review the environment, configuration, licensing and
+starter data, then create an executable or customer installer.
 
-From the repository root:
+## Deployment folder contents
 
-```powershell
-.\Deployment\build_release.bat
-```
+| File or folder | Purpose |
+|---|---|
+| `README.md` | This guide. |
+| `build_launcher.py` | Opens the build preparation window and runs the selected build actions. |
+| `build_launcher.qss` | Styling for the build launcher window. |
+| `requirements-build.txt` | Python packages required for building, including PyInstaller. |
+| `launchers/` | Windows batch files for opening the launcher or running build steps from a command line. |
+| `scripts/` | The Python helpers used to check inputs, edit settings, generate metadata and build releases. |
+| `installer/` | The Inno Setup installer definition, `SelvamPOS.iss`. |
+| `generated/` | Generated version information used by the executable and installer builds. `.gitkeep` preserves the folder in Git. |
+| `tests/` | Automated deployment tests and the separate installer verification script. |
 
-Complete [machine setup](#new-machine-setup), review [configuration](#release-configuration),
-and prepare the starter data before running. Wait for **Release complete**.
+The files in `launchers/` are:
 
-Outputs:
+| File | Purpose |
+|---|---|
+| `open_build_launcher.bat` | Starts the build launcher using the project's `.venv`. |
+| `build_release.bat` | Command-line alternative that builds the production executable and then the installer. |
+| `build_exe.bat` | Command-line executable build, including a `--development` option. |
+| `build_installer.bat` | Command-line installer build using an existing matching production executable. |
 
-- `Production/dist/SelvamPOS/` ? executable, `_internal/`, and build manifest.
-- `Production/release/SelvamPOS-Setup-<APP_VERSION>.exe` ? installer to distribute.
+The files in `scripts/` are:
 
-A failed stage stops the release and returns a nonzero exit code. Old outputs may
-remain after failure. Rebuilding the same version replaces its generated output.
+| File | Purpose |
+|---|---|
+| `environment_check.py` | Checks the developer computer's Python environment, build tools and required files. |
+| `config_editor.py` | Loads, validates and updates the launcher's selected `config.py` values. |
+| `review_inputs.py` | Checks trusted keys and starter data for the review sections. |
+| `build_exe.py` | Builds the executable package and records build metadata. |
+| `build_installer.py` | Checks the executable package, stages starter data and creates the installer. |
+| `generate_version_info.py` | Generates Windows executable and installer version metadata. |
+| `__init__.py` | Identifies the scripts directory as a Python package. |
 
-For a custom Inno Setup location:
+`__pycache__/` directories are generated Python cache files. They are not build
+inputs to review or distribute.
 
-```powershell
-.\Deployment\build_release.bat --iscc "C:\Tools\Inno Setup 7\ISCC.exe"
-```
+## Prepare the build computer
 
-You can also set `ISCC_EXE` to the compiler path. Use `build_release.bat --help`
-for usage. Scripts select the repository's `.venv` and resolve paths independently
-of the working directory.
+The checks and build run on the **developer's Windows computer**. A new build
+computer needs Windows x64, Python **3.12.10**, the project checkout, and Inno
+Setup for an installer build. Install Inno Setup separately; it is not a Python
+package.
 
-## How the build works
-
-```text
-Development/src/config.py -> generated version metadata
-Development/src/         -> PyInstaller -> Production/dist/SelvamPOS/
-Executable + starter data -> Inno Setup -> Production/release/
-```
-
-The executable build generates metadata and bundles Python, Qt, UI, static assets,
-and application dependencies. Writable client data stays outside the bundle.
-The installer build validates the production manifest, version, source/resources,
-and package hashes; stages the inputs; then compiles the installer.
-
-The starter database comes from `Development/db/<DATABASE_FILENAME>`. SQLite's
-backup API includes committed WAL transactions and creates a checked, standalone
-snapshot. Runtime starter files come from `Development/runtime_data/`; placeholders
-are excluded. Development logs and backups are not packaged.
-
-## New-machine setup
-
-Install **Windows x64 Python 3.12.10**, clone the repository, then run:
+From the `POS_dev` repository root, create the project environment and install
+the dependencies if they are not already present:
 
 ```powershell
 py -3.12 --version
@@ -57,165 +58,183 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r Development\requirements.txt -r Deployment\requirements-build.txt
 ```
 
-Confirm the Python patch version before creating `.venv`.
-`Development/requirements.txt` supplies runtime dependencies;
-`Deployment/requirements-build.txt` supplies pinned PyInstaller/build hooks.
-Both install into `.venv`, which is recreated locally rather than committed.
-Virtual environment activation is optional. Runtime requirements use minimum versions, not a complete lock.
+Check that the Python version is 3.12.10 before creating `.venv`. The launcher
+needs `.venv` and PyQt5 to open. Once it opens, its **Install dependencies**
+button can install the requirements into that environment. Package access is
+needed for installation.
 
-Separately install [Inno Setup](https://jrsoftware.org/isinfo.php), verified here
-with **7.1.1**. It is a Windows compiler, not a pip package. The build searches PATH
-and common Inno Setup 7/6 directories; use `--iscc` for other locations.
+The compiler check searches for `ISCC.exe` on PATH and in common Inno Setup
+locations. If it is installed elsewhere, set the `ISCC_EXE` environment
+variable to its full path before opening the launcher.
 
-Restore approved starter database/runtime contents under `Development/db/` and
-`Development/runtime_data/`: Git excludes them, so a fresh clone does not contain
-them. The installer also requires `Development/USERGUIDE.md`; the executable
-requires `src/ui/`, `src/assets/`, and `src/assets/ico/selvampos.ico`.
+Prepare the intended starter database in `Development/db/` and starter runtime
+files in `Development/runtime_data/`. These are local data and may need to be
+restored separately on a new build computer. Keep the intended test and
+production public-key files available under `Licensing/keys/`. See the
+[Licensing guide](../Licensing/README.md) for key and registry handling.
 
-## Release configuration
+## Open the build launcher
 
-Edit [Development/src/config.py](../Development/src/config.py) before building:
+From the repository root, run:
 
-| Setting | Meaning |
-|---|---|
-| `APP_VERSION` | Single release version: `major.minor.patch`, each component 0?65535, with no leading zeroes or suffixes. |
-| `DEVELOPER_NAME` | Software publisher: Windows CompanyName and installer publisher. |
-| `COMPANY_NAME` | Client business name displayed by the application. |
-| `PRODUCTION_MODE` | Must be `True` for a release; sets production hardware and display defaults. |
-| `PRINTER_OVERRIDE`, `CASH_DRAWER_OVERRIDE` | `None` follows the mode; `True`/`False` enables/disables each feature independently. |
-| `CUSTOMER_DISPLAY_MODE_OVERRIDE` | `None` follows the mode; `'off'`, `'same_screen'`, or `'second_screen'` overrides it. |
-
-`same_screen` opens separate cashier and customer windows on one monitor.
-`second_screen` places the customer display fullscreen on the configured second
-monitor, hiding it when unavailable. Weighing fallback and scanner trace settings
-remain independent. Startup requires a trusted public key and a valid signed license.
-
-Before building for a customer, provision the production public key and matching
-key ID in `Development/src/modules/licensing/trusted_keys.py`. The current mapping
-must contain the production key; startup stops if it is not configured. Select
-**Production** in the issuer, load and apply that key, and keep distinct test
-and production public key files in `Licensing/keys/` available for
-the build check. Follow the
-[public-key provisioning procedure](../Development/src/module_docs/licensing.md#provisioning-a-production-public-key).
-Keep the private key, passphrase, and issuer registry on the developer side.
-Login is required in both development and production modes.
-
-Metadata generation reads constants without executing config.py and rejects
-invalid values. Both executable FileVersion and ProductVersion use APP_VERSION;
-`1.2.3` becomes numeric `(1, 2, 3, 0)`. Installer version and filename use the same
-source. Do not edit generated metadata. See [configuration details](../Development/src/module_docs/config.md).
-
-## Deployment files
-
-```text
-Deployment/
-|-- README.md
-|-- build_release.bat
-|-- build_exe.bat
-|-- build_installer.bat
-|-- requirements-build.txt
-|-- scripts/
-|   |-- build_exe.py
-|   |-- build_installer.py
-|   `-- generate_version_info.py
-|-- installer/
-|   `-- SelvamPOS.iss
-|-- generated/
-|   |-- .gitkeep
-|   |-- version_info.txt
-|   `-- version_info.iss
-`-- tests/
+```powershell
+.\Deployment\launchers\open_build_launcher.bat
 ```
 
-| File | Purpose |
-|---|---|
-| `build_release.bat` | Run executable build, then installer build only after success. |
-| `build_exe.bat`, `build_installer.bat` | Locate `.venv`, invoke the corresponding Python helper, return its exit code. |
-| `scripts/build_exe.py` | Check inputs/mode, generate metadata, run PyInstaller, and write `build_metadata.json` with version and source/package hashes. |
-| `scripts/build_installer.py` | Reject stale/development packages, snapshot starter inputs, compile and publish the installer. |
-| `scripts/generate_version_info.py` | Generate Windows executable metadata (`version_info.txt`) and Inno definitions (`version_info.iss`). |
-| `installer/SelvamPOS.iss` | Define destination folders, data protection, permissions, shortcuts, and uninstall behavior. Keep its AppId stable across releases. |
-| `requirements-build.txt` | Pin build-tool dependencies. |
-| `tests/` | Unit checks and an explicit disposable installer verification script. |
+Alternatively, run the Python window directly:
 
-## Generated outputs and Git
-
-| Ignored location | Reason |
-|---|---|
-| `.venv/` | Local Python environment and installed packages. |
-| `Deployment/generated/` | Regenerated version metadata and temporary files. |
-| `Production/build/` | PyInstaller work/cache, generated `.spec` configuration, installer staging, and test layouts. |
-| `Production/dist/` | Executable and bundled dependencies. |
-| `Production/release/` | Compiled installers. |
-| `Development/` database, runtime data, logs, and backups | Local mutable data and starter inputs, managed separately from source. |
-| `.env`, `.env.*`, credential/token JSON files | Local environment settings and credentials; `.env.example`, `.env.sample`, and `.env.template` remain trackable. |
-
-Track scripts, requirements, installer template, tests, and documentation.
-`.gitkeep` is explicitly allowed in `Deployment/generated/`, each Production
-output directory, and Development's db, logs, backups, runtime_data, json, and ads
-directories so Git preserves the empty skeleton. Other contents are ignored.
-The `.venv` directory stays fully ignored and is recreated during machine setup.
-
-## Install and uninstall
-
-Run the release installer on the client. It requests administrator permission and
-installs by default into `C:\SelvamPOS` on the Windows system drive:
-
-```text
-C:\SelvamPOS\
-|-- app\                 SelvamPOS.exe, _internal\, build manifest and uninstaller
-|-- db\Anumani.db
-|-- runtime_data\
-|   |-- json\
-|   `-- ads\
-|-- live_logs\
-|-- backups\
-`-- USERGUIDE.md
+```powershell
+.\.venv\Scripts\python.exe Deployment\build_launcher.py
 ```
 
-A Start Menu shortcut is created; desktop shortcut and launch-after-install are
-optional and initially unchecked. Standard Windows users can modify the data
-folders. Existing database/runtime files are skipped; missing seed files may be
-added during reinstall. Close POS and back up client data before upgrading.
-There are no automatic schema migrations.
+Work through the sections from top to bottom. Green status text indicates a
+completed check or review; orange indicates attention or review is needed. The
+build area explains outstanding requirements, and unavailable buttons have a
+tooltip describing their applicable requirements.
 
-On first startup, the activation dialog displays the machine ID for the customer
-to send to the developer. The customer imports the issued `.lic` file in that
-dialog; after validation it is saved as `C:\SelvamPOS\license\license.lic`.
-The customer account needs permission to create and write the `license` folder.
-The current installer does not create that folder or explicitly grant user-modify
-permissions, so configure suitable permissions during deployment. See
-[licensing](../Development/src/module_docs/licensing.md#activation-dialog-and-storage).
+## 1. Build environment
 
-Uninstall through **Windows Settings ? Apps ? Installed apps ? SelvamPOS**.
-Application files, guide, and shortcuts are removed; databases, runtime data,
-logs, and backups remain. The current installer includes starter data.
+The launcher checks Windows, the project `.venv` and Python version, both
+requirements files, installed dependencies, Inno Setup, and the application files
+and assets needed for the build.
 
-## Verification and troubleshooting
+- **Check environment** runs the checks again after correcting a problem.
+- **Install dependencies** installs `Development/requirements.txt` and
+  `Deployment/requirements-build.txt` into `.venv`; output appears in the window.
+  It is unavailable if project Python or a requirements file is missing.
+- Inno Setup is needed for an installer. The executable-only action does not
+  require the Inno Setup check to pass.
 
-Unit checks:
+## 2. Application and client settings
+
+The fields load the build settings from `Development/src/config.py`. These are
+shared project settings: review them for the intended customer before every
+customer build. They include:
+
+- **Application:** `APP_VERSION`, developer and company names, address, starter
+  database filename, login logo and Production Mode. The version uses
+  `major.minor.patch` and determines the versioned installer filename.
+- **Printer, cash drawer and customer display:** overrides and device settings.
+  `Automatic` follows Production Mode. An override of `True` enables the printer
+  or drawer; `False` disables it. Device settings remain editable for review.
+- **Diagnostics and weighing:** barcode scanner trace and manual-weight fallback.
+- **Static PAYNOW QR for Customer Display:** enable a static image and select its
+  filename. The filename control is hidden when static QR is disabled. Name the
+  image for the customer and verify its payment recipient before release.
+- **Dynamic PAYNOW QR generation:** review the intended customer's PayNow details.
+  Keep them correct even with static QR enabled: the application falls back to a
+  generated QR if the static image cannot be loaded.
+
+Use **Browse** to select the starter database from `Development/db/` or an image.
+An image selected outside `Development/src/assets/images/` is copied into that
+folder immediately. Login images must be readable; no fixed dimensions are
+required. Changing the database filename for an existing customer can cause the
+application to use a different database.
+
+Click **Review and apply settings** and confirm after reviewing the fields. The
+launcher validates the values and applies changes to `config.py`; when values are
+unchanged, the same button records your confirmation. A subsequent edit requires
+another review. If `config.py` changes outside the launcher, close and reopen the
+window before reviewing. For details of the application settings, see
+[config.md](../Development/src/module_docs/config.md).
+
+## 3. Licensing
+
+The trusted-key review shows the expected and found key IDs. Production Mode
+expects the **production** public key; development mode expects the **test**
+public key. A match identifies the public key the application will trust; it
+does not validate a particular customer's license.
+
+If the keys do not match:
+
+1. Open `Licensing/issuer.py` and choose **Prepare Trusted Key**.
+2. Select the appropriate production or test profile, then prepare and apply it.
+3. Return to the launcher and click **Recheck key**.
+
+For a production build, select whether the customer's license has already been
+issued and confirm the review. If it has not, the customer can obtain the machine
+ID from the POS activation window after installation; issue the license for the
+customer to import. Development builds use the test-key review instead of the
+customer-license choice. A customer's `.lic` file is not included in the setup.
+
+The same production key pair normally serves all customers; each customer
+receives a separate signed license. Keep the private key and registry on the
+developer side. See [licensing.md](../Development/src/module_docs/licensing.md)
+and the [Licensing guide](../Licensing/README.md).
+
+## 4. Starter data
+
+The launcher checks the selected SQLite starter database and shows whether the
+runtime-data folder exists. Use **Open database folder** and **Open runtime data
+folder** to inspect their contents for the intended customer, then tick the two
+review confirmations. An integrity check cannot establish whether the data
+belongs to the right customer.
+
+Use **Recheck database integrity** after changing the database. Relevant input
+changes clear the affected confirmations and require another review.
+
+The installer takes a checked SQLite snapshot of the selected database, including
+committed WAL transactions, and stages the starter runtime files and
+`Development/USERGUIDE.md`. Existing customer data is intended to be preserved
+on upgrade; verify the upgrade workflow on Windows before distribution. There are
+no automatic database schema migrations.
+
+## 5. Review and build
+
+The output box shows progress, errors and paths. Resolve the displayed
+requirements and complete the applicable reviews before starting a build.
+
+| Button | Result |
+|---|---|
+| **Build executable only** | In Production Mode, builds the production executable package. |
+| **Build development-only executable** | In development mode, builds an executable using the test-key review. Do not distribute it to customers. |
+| **Build installer** | In Production Mode, builds the executable first, then packages it and the starter inputs into a versioned setup installer. The installer step is skipped if the executable build fails. |
+
+**Build installer** is unavailable in development mode. An executable-only
+build does not require the Inno Setup check or starter-data confirmations.
+Installer builds require the environment, application settings, licensing and
+starter-data reviews. The section reports success or failure, and a successful
+build displays its output path. Old outputs can remain after a failure; use the
+current build result and output message to identify the new artifact.
+
+## Build outputs
+
+| Location | Contents |
+|---|---|
+| `Production/dist/SelvamPOS/SelvamPOS.exe` | Executable in the application package. Keep the accompanying `_internal/` directory with it. |
+| `Production/release/SelvamPOS-Setup-<APP_VERSION>.exe` | Versioned customer installer produced by **Build installer**. |
+| `Production/build/` | PyInstaller work files, cache and installer staging. |
+| `Deployment/generated/` | Generated executable and installer version metadata. |
+
+The executable package contains the application, Python dependencies, UI and
+assets. The installer also stages the starter database, runtime data and user
+guide. The issuer, private key, registry and issued license are not included.
+Generated build outputs and local data are excluded from Git. See
+[Production/README.md](../Production/README.md) for the production output folders
+and [licensing.md](../Development/src/module_docs/licensing.md) for activation
+and the installed license location.
+
+## Checks and troubleshooting
+
+To run the deployment tests from the repository root:
 
 ```powershell
 .\.venv\Scripts\python.exe -B -m unittest discover -s Deployment/tests -v
 ```
 
-Explicit install/reinstall/uninstall verification:
+For the separate installer staging and data-preservation verification:
 
 ```powershell
 .\.venv\Scripts\python.exe -B Deployment\tests\verify_installer.py
 ```
 
-This compiles a test variant and verifies data preservation inside
-`Production/build/`, without elevation, system shortcuts, or application
-registration. Test UAC, shortcuts, login, displays, exports, printing, and drawer
-operation separately on a disposable client/VM before distribution.
+That verification uses a test layout under `Production/build/`; it does not
+replace Windows acceptance checks. Test a fresh install, activation and login,
+upgrade, data and license preservation, and operation on a second machine before
+distribution. Check real client permissions and devices separately.
 
-For individual steps, use `build_exe.bat` or `build_installer.bat`.
-`build_exe.bat --development` allows packaging with PRODUCTION_MODE=False;
-its output cannot be used for a release installer.
-
-Check console errors and `Production/build/SelvamPOS/warn-SelvamPOS.txt` for build
-issues. Installer staging, integration logs, and verification.json remain under
-`Production/build/installer-*/`. Runtime errors use the client's
-`live_logs/error.log`. Rebuild the EXE after source/config changes or a package
-fingerprint mismatch. Keep the entire `_internal/` directory with the EXE.
+For a failed build, read the launcher output. PyInstaller warnings are in
+`Production/build/SelvamPOS/warn-SelvamPOS.txt`. If inputs or the executable
+package changed since a previous build, rebuild the executable before packaging
+an installer. See [Production/README.md](../Production/README.md) for the output
+folders and the application module documentation for runtime behavior.

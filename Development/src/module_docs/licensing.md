@@ -36,14 +36,14 @@ Ed25519 is the selected algorithm. Changing it requires coordinated issuer, clie
 
 | Status | Meaning |
 | --- | --- |
-| `VALID` | Signature, fields, dates, and current machine ID pass. |
+| `VALID` | Signature, fields and dates pass; machine-bound licenses also match the current machine. |
 | `MISSING` | License file was not found. |
 | `MALFORMED` | File, signature encoding, or fields are invalid, incomplete, or oversized. |
 | `INVALID_SIGNATURE` | The signature does not verify with the selected public key and signed contents. |
 | `UNKNOWN_KEY` | The license's key ID is absent from the trusted public keys. |
 | `MACHINE_MISMATCH` | The recalculated machine ID differs from the signed ID. |
 | `MACHINE_ID_UNAVAILABLE` | The recorded machine identifier source could not be used. |
-| `EXPIRED` | A trial has reached its expiry instant. |
+| `EXPIRED` | A trial or demo has reached its expiry instant. |
 | `NOT_YET_VALID` | The current time is before the signed issue time. |
 | `UNSUPPORTED_SCHEMA` | The license format version is unsupported. |
 | `IO_ERROR` | The license file could not be read. |
@@ -108,7 +108,7 @@ The issuer's `Licensing/Issued_licenses/` contains developer-side copies of issu
 
 `Development/src/modules/licensing/storage.py` reads a size-limited candidate and validates it before writing. It writes the verified bytes to a temporary file in the license directory and atomically replaces `license.lic`; an invalid candidate or failed save leaves the previous license intact. The original filename is not used for the saved file. `config.py` resolves the destination as `Development/license/license.lic` in development or `<installation root>/license/license.lic` in production, alongside `app/`.
 
-The customer account must be able to create and write to the license directory. The current installer does not create that directory or explicitly grant it user-modify permissions, so deployment must provide suitable permissions for activation.
+The Windows installer creates the license directory with modify permission for standard users and preserves it during upgrades and uninstall. The installer does not include an issued license; activation saves it in this directory.
 
 ### Client access and license integrity
 

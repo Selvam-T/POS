@@ -33,7 +33,7 @@ def _draw_dropdown_arrow(widget):
     painter = QPainter(widget)
     painter.setRenderHint(QPainter.Antialiasing)
     painter.setPen(Qt.NoPen)
-    painter.setBrush(QColor('#1b5e20') if widget.isEnabled() else QColor('#94a3b8'))
+    painter.setBrush(QColor('#80502f') if widget.isEnabled() else QColor('#94a3b8'))
     x = widget.width() - 18
     y = widget.height() // 2
     painter.drawPolygon(QPolygon([QPoint(x - 5, y - 2), QPoint(x + 5, y - 2), QPoint(x, y + 3)]))
@@ -225,7 +225,7 @@ class IssuerWindow(QWidget):
         row = QHBoxLayout()
         row.addStretch()
         self.prepare_action = QPushButton('Verify key pair')
-        self.prepare_action.setObjectName('issueAction')
+        self.prepare_action.setObjectName('supportAction')
         self.prepare_action.clicked.connect(self.prepare_trusted_key)
         row.addWidget(self.prepare_action)
         self.apply_key_action = QPushButton('Apply trusted key')

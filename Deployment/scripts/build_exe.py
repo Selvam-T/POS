@@ -21,7 +21,7 @@ SOURCE = ROOT / 'Development' / 'src'
 PRODUCTION = ROOT / 'Production'
 APP = PRODUCTION / 'dist' / 'SelvamPOS'
 DEPENDENCIES = ('PyInstaller', 'PyQt5', 'pynput', 'lxml', 'jsbeautifier',
-                'escpos', 'openpyxl', 'xlwt', 'qrcode', 'PIL')
+                'escpos', 'openpyxl', 'xlwt', 'qrcode', 'PIL', 'cryptography')
 
 
 def production_mode(config):
@@ -67,8 +67,15 @@ def validate_production_license_key(root=ROOT):
                    and any(isinstance(t, ast.Name) and t.id == '_PUBLIC_KEYS_HEX' for t in node.targets)]
     if len(assignments) != 1 or len(assignments[0].targets) != 1:
         raise ValueError('Expected one trusted public-key mapping')
-    if ast.literal_eval(assignments[0].value) != {key_id: production.hex()}:
-        raise ValueError('Trusted public key does not match the selected production key; apply it in the issuer')
+    keys = ast.literal_eval(assignments[0].value)
+    if not isinstance(keys, dict):
+        raise ValueError('Trusted public-key mapping must be a dictionary')
+    if len(keys) != 1:
+        raise ValueError(f'Expected exactly one trusted key; found {len(keys)} (expected ID: {key_id})')
+    if key_id not in keys:
+        raise ValueError(f'Trusted key ID mismatch.\nExpected: {key_id}\nFound: {next(iter(keys))}')
+    if keys[key_id] != production.hex():
+        raise ValueError(f'Trusted public-key value does not match production key for ID: {key_id}')
 
 
 def source_digest():
@@ -140,6 +147,10 @@ def build(development=False):
         '--add-data', f'{SOURCE / "assets"}:assets',
         # Admin export imports are selected dynamically.
         '--hidden-import', 'xlwt', '--hidden-import', 'openpyxl',
+        '--hidden-import', 'modules.licensing.activation_dialog',
+        '--hidden-import', 'modules.licensing.trusted_keys',
+        '--hidden-import', 'modules.runtime.startup_controller',
+        '--hidden-import', 'modules.runtime.login_guard',
         '--collect-data', 'escpos', '--copy-metadata', 'python-escpos',
         str(SOURCE / 'main.py'),
     ]

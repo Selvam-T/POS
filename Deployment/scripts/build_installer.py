@@ -71,7 +71,7 @@ def validate_package(app, config):
     try:
         metadata = json.loads((app / 'build_metadata.json').read_text(encoding='utf-8'))
     except (OSError, ValueError) as exc:
-        raise ValueError('Missing or invalid build manifest; run Deployment/build_exe.bat') from exc
+        raise ValueError('Missing or invalid build manifest; run Deployment/launchers/build_exe.bat') from exc
     if not isinstance(metadata, dict) or metadata.get('production_mode') is not True:
         raise ValueError('Installer rejects development packages; rebuild in production mode')
     if metadata.get('app_version') != values['APP_VERSION']:

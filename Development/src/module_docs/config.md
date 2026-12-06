@@ -78,7 +78,7 @@ These flags are grouped together in `config.py` so development and production be
   - `CUSTOMER_DISPLAY_MODE`: the effective mode. Application modules use `CUSTOMER_DISPLAY_ENABLED`, `CUSTOMER_DISPLAY_SAME_SCREEN`, `CUSTOMER_DISPLAY_FULLSCREEN`, and `CUSTOMER_DISPLAY_AUTO_DETECT`, which are calculated automatically from this mode. Change `CUSTOMER_DISPLAY_MODE_OVERRIDE`, not these calculated values. This applies to a fresh installation as well.
 - Customer display QR rendering:
   - `CUSTOMER_DISPLAY_USE_STATIC_QR_IMAGE`: Uses a QR image from `assets/images` when enabled; otherwise uses generated PayNow QR rendering.
-  - `CUSTOMER_DISPLAY_QR_IMAGE_FILENAME`: Static QR image file name, for example `eposQR.png`. If the file is missing or invalid, the app logs the issue and falls back to generated QR rendering.
+  - `CUSTOMER_DISPLAY_QR_IMAGE_FILENAME`: Static QR image file name, for example `AnumaniQR.png`. If the file is missing or invalid, the app logs the issue and falls back to generated QR rendering.
 
 ## Scanner Timing
 - `SCANNER_KEY_INTERVAL_SECONDS`: Short scanner-fast gap threshold; it does not reset the retained candidate.

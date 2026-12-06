@@ -1,6 +1,6 @@
-# ANUMANI POS User Guide
+# SelvamPOS User Guide
 
-This guide is for cashiers and store staff using the ANUMANI POS application.
+This guide is for cashiers and store staff using the SelvamPOS application.
 
 ## Starting the Application
 
@@ -9,7 +9,31 @@ For the production release:
 1. Turn on the POS computer and connected devices.
 2. Make sure the barcode scanner, receipt printer, cash drawer, and customer display are connected.
 3. Double-click the POS application shortcut or `SelvamPOS.exe`.
-4. Log in with the account provided by the administrator.
+4. If the activation window appears, follow the activation instructions below.
+5. Select your user name, enter your password and press Enter.
+
+## License activation
+
+The application checks its license before opening the login window. If an
+activation window appears:
+
+1. For a trial or perpetual license, click **Copy activation request** and send
+   the copied machine ID to SelvamPOS support. A demo license does not require a
+   machine ID.
+2. Save the `.lic` file provided by support on the POS computer. In the activation
+   window, click **Import license** and select that file.
+3. A valid license closes activation and opens login. Select your user name,
+   enter your password and press Enter. Closing activation leaves the POS closed.
+
+An imported license is retained for later starts; normally login appears
+directly. Do not edit the license file. Contact support if the license has
+expired, belongs to another computer, cannot be verified or cannot be saved.
+If a license is reported as not yet valid, check the computer's date and time.
+If the machine ID is unavailable, contact support; a demo license can still be
+imported. A new computer or hardware change may require a replacement license.
+
+If activation fails, note the message and provide it to support. Keep the POS
+database and other store data in place while support investigates.
 
 For a source/development copy, run from the repository root (`POS_dev`):
 

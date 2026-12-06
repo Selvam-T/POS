@@ -147,10 +147,11 @@ Fallback intentionally omits:
   generated generic PayNow QR. When `True`, Screen 2 first tries to load the
   static image configured by `CUSTOMER_DISPLAY_QR_IMAGE_FILENAME`.
 - `CUSTOMER_DISPLAY_QR_IMAGE_FILENAME`: file name under `assets/images` for
-  static QR mode, for example `eposQR.png` or `eposQR.jpeg`.
+  static QR mode, for example `AnumaniQR.png` or `AnumaniQR.jpeg`.
 - Static QR fallback: if the configured image is missing or cannot be loaded,
   `CustomerDisplayWindow` logs the file problem and displays the generated QR
-  instead.
+  instead. Configure and verify the dynamic PayNow settings for the intended
+  customer even when static QR mode is enabled, because they supply the fallback.
 
 ## Data Flow
 

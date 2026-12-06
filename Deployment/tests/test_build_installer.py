@@ -14,6 +14,15 @@ import build_installer as installer
 
 
 class InstallerBuildTests(unittest.TestCase):
+    def test_license_directory_is_writable_preserved_and_not_seeded(self):
+        template = installer.INSTALLER_SCRIPT.read_text(encoding='utf-8')
+        directories = template.split('[Dirs]', 1)[1].split('[Files]', 1)[0]
+        entry = next(line for line in directories.splitlines() if line.startswith('Name: "{app}\\license"'))
+        self.assertIn('Permissions: users-modify', entry)
+        self.assertIn('uninsneveruninstall', entry)
+        files = template.split('[Files]', 1)[1].split('[Icons]', 1)[0]
+        self.assertNotIn('{app}\\license', files)
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

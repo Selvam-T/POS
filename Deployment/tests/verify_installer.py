@@ -66,8 +66,9 @@ def verify(iscc=None):
                        startupinfo=startup, timeout=120, check=True)
 
     run(setup, f'/DIR={client}', f'/LOG={stage / "fresh-install.log"}')
-    for folder in ('db', 'runtime_data/json', 'runtime_data/ads', 'live_logs', 'backups'):
+    for folder in ('license', 'db', 'runtime_data/json', 'runtime_data/ads', 'live_logs', 'backups'):
         assert (client / folder).is_dir(), folder
+    assert not (client / 'license' / 'license.lic').exists()
     assert (client / 'USERGUIDE.md').is_file()
     assert list((client / 'runtime_data').rglob('.gitkeep')) == []
     with closing(sqlite3.connect(client / 'db' / name)) as database:
@@ -84,6 +85,7 @@ def verify(iscc=None):
         database.commit()
     preserved = [database_path]
     for relative, content in (
+        ('license/license.lic', b'client license preservation fixture\n'),
         ('runtime_data/json/greeting.json', b'{"client": "custom greeting"}'),
         ('runtime_data/json/client-only.json', b'{"preserve": true}'),
         ('live_logs/error.log', b'client runtime log\n'),
@@ -116,12 +118,12 @@ def verify(iscc=None):
     assert not (client / 'USERGUIDE.md').exists()
     for path, fingerprint in expected.items():
         assert digest(path) == fingerprint, f'Uninstall changed {path}'
-    for folder in ('db', 'runtime_data/json', 'runtime_data/ads', 'live_logs', 'backups'):
+    for folder in ('license', 'db', 'runtime_data/json', 'runtime_data/ads', 'live_logs', 'backups'):
         assert (client / folder).is_dir(), folder
     report = {
         'result': 'PASS', 'version': version, 'workspace': str(stage),
         'checks': ['fresh install and seed data', 'application replacement on reinstall',
-                   'existing database, JSON, ads, logs and backups preserved on reinstall',
+                   'existing license, database, JSON, ads, logs and backups preserved on reinstall',
                    'application removal with client data preserved on uninstall'],
     }
     (stage / 'verification.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')

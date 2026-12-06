@@ -1,6 +1,6 @@
-; Compile through Deployment/build_installer.bat so inputs are validated.
+; Compile through Deployment/launchers/build_installer.bat so inputs are validated.
 #ifndef AppSource
-  #error "Use Deployment/build_installer.bat"
+  #error "Use Deployment/launchers/build_installer.bat"
 #endif
 #include VersionInclude
 
@@ -39,6 +39,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 
 [Dirs]
 ; Only mutable data directories grant write access to standard Windows users.
+Name: "{app}\license"; Permissions: users-modify; Flags: uninsneveruninstall
 Name: "{app}\db"; Permissions: users-modify; Flags: uninsneveruninstall
 Name: "{app}\runtime_data"; Permissions: users-modify; Flags: uninsneveruninstall
 Name: "{app}\runtime_data\json"; Flags: uninsneveruninstall
