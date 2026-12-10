@@ -8,10 +8,10 @@ from components import key_profile
 
 
 class KeyProfileTests(unittest.TestCase):
-    def test_fixed_test_and_production_paths(self):
+    def test_fixed_development_and_production_paths(self):
         with tempfile.TemporaryDirectory() as folder:
             paths = key_profile.read_profile(folder)
-            self.assertEqual(paths['TEST_PUBLIC_KEY'], Path(folder) / 'Licensing/keys/test/test-public.bin')
+            self.assertEqual(paths['DEVELOPMENT_PUBLIC_KEY'], Path(folder) / 'Licensing/keys/development/development-public.bin')
             self.assertEqual(paths['PRODUCTION_PRIVATE_KEY'], Path(folder) / 'Licensing/keys/production/production-private.pem')
 
 

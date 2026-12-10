@@ -19,7 +19,7 @@ from generate_version_info import generate, read_metadata
 
 
 DEPLOYMENT = Path(__file__).resolve().parents[1]
-GENERATED = DEPLOYMENT / 'generated'
+GENERATED = DEPLOYMENT / 'version_info'
 INSTALLER_SCRIPT = DEPLOYMENT / 'installer' / 'SelvamPOS.iss'
 ROOT = DEPLOYMENT.parent
 DEVELOPMENT = ROOT / 'Development'

@@ -13,6 +13,15 @@ spec.loader.exec_module(generator)
 
 
 class VersionGenerationTests(unittest.TestCase):
+    def test_build_steps_share_version_info_directory(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import build_exe
+        import build_installer
+        expected = SCRIPT.parent.parent / 'version_info'
+        self.assertEqual(generator.GENERATED_DIR, expected)
+        self.assertEqual(build_exe.GENERATED, expected)
+        self.assertEqual(build_installer.GENERATED, expected)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

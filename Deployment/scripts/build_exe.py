@@ -15,7 +15,7 @@ from generate_version_info import generate
 
 
 DEPLOYMENT = Path(__file__).resolve().parents[1]
-GENERATED = DEPLOYMENT / 'generated'
+GENERATED = DEPLOYMENT / 'version_info'
 ROOT = DEPLOYMENT.parent
 SOURCE = ROOT / 'Development' / 'src'
 PRODUCTION = ROOT / 'Production'
@@ -55,11 +55,11 @@ def validate_production_license_key(root=ROOT):
     spec.loader.exec_module(profile_module)
     paths = profile_module.read_profile(root)
     production = paths['PRODUCTION_PUBLIC_KEY'].read_bytes()
-    test = paths['TEST_PUBLIC_KEY'].read_bytes()
-    if len(production) != 32 or len(test) != 32:
-        raise ValueError('Test and production public keys must be 32-byte Ed25519 keys')
-    if production == test:
-        raise ValueError('Production and test public keys must be different')
+    development = paths['DEVELOPMENT_PUBLIC_KEY'].read_bytes()
+    if len(production) != 32 or len(development) != 32:
+        raise ValueError('Development and production public keys must be 32-byte Ed25519 keys')
+    if production == development:
+        raise ValueError('Production and development public keys must be different')
     key_id = 'ed25519-' + hashlib.sha256(production).hexdigest()[:32]
     trusted = root / 'Development' / 'src' / 'modules' / 'licensing' / 'trusted_keys.py'
     tree = ast.parse(trusted.read_bytes())

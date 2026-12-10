@@ -2,9 +2,10 @@
 
 import sqlite3
 import sys
+from html import escape
 from pathlib import Path
 
-from PyQt5.QtCore import QDate, QDateTime, QPoint, Qt
+from PyQt5.QtCore import QDate, QDateTime, QPoint, Qt, QTimer
 from PyQt5.QtGui import QColor, QPainter, QPolygon
 from PyQt5.QtWidgets import (
     QApplication, QButtonGroup, QComboBox, QDateEdit, QFileDialog, QFormLayout,
@@ -108,6 +109,9 @@ class IssuerWindow(QWidget):
         self.pages.currentChanged.connect(self._sync_navigation)
         self.pages.setCurrentIndex(0)
         self._sync_navigation(0)
+        self._key_status_timer = QTimer(self)
+        self._key_status_timer.timeout.connect(self._refresh_key_status)
+        self._key_status_timer.start(2000)
 
     def _sync_navigation(self, index):
         (self.key_button, self.prepare_button, self.issue_button, self.verify_button)[index].setChecked(True)
@@ -166,9 +170,14 @@ class IssuerWindow(QWidget):
         form = QFormLayout()
         self._configure_form(form)
         self.key_name = self._prepare_field(ArrowComboBox())
-        self.key_name.addItems(['Test', 'Production'])
+        self.key_name.addItems(['Development', 'Production'])
         form.addRow(self._field_label('Key profile:'), self.key_name)
         layout.addLayout(form)
+        self.key_status = QLabel()
+        self.key_status.setObjectName('keyProfileStatus')
+        self.key_status.setWordWrap(True)
+        self.key_status.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        layout.addWidget(self.key_status)
 
         layout.addStretch()
 
@@ -182,6 +191,9 @@ class IssuerWindow(QWidget):
         action_row.addWidget(self.generate_key_action)
         self._add_close_button(action_row)
         layout.addLayout(action_row)
+        self._key_generation_running = False
+        self.key_name.currentIndexChanged.connect(self._refresh_key_status)
+        self._refresh_key_status()
 
         outer.addWidget(card)
         return page
@@ -198,14 +210,10 @@ class IssuerWindow(QWidget):
         note.setWordWrap(True)
         layout.addWidget(title)
         layout.addWidget(note)
-        self.profile_label = QLabel('Key paths are loaded for the selected profile.')
-        self.profile_label.setObjectName('helperText')
-        self.profile_label.setWordWrap(True)
-        layout.addWidget(self.profile_label)
         form = QFormLayout()
         self._configure_form(form)
         self.profile_selection = self._prepare_field(ArrowComboBox())
-        self.profile_selection.addItems(['Test', 'Production'])
+        self.profile_selection.addItems(['Development', 'Production'])
         form.addRow(self._field_label('Key profile:'), self.profile_selection)
         self.prepare_public = self._prepare_field(QLineEdit())
         self.prepare_public.setPlaceholderText('Select public key (.bin)')
@@ -252,7 +260,6 @@ class IssuerWindow(QWidget):
         prefix = self.profile_selection.currentText().upper()
         self.prepare_public.setText(str(paths[f'{prefix}_PUBLIC_KEY']))
         self.prepare_private.setText(str(paths[f'{prefix}_PRIVATE_KEY']))
-        self.profile_label.setText(f'Loaded profile: {prefix}')
 
     def _profile_selection_changed(self):
         self.prepare_public.clear()
@@ -354,10 +361,11 @@ class IssuerWindow(QWidget):
         form.addRow(self._field_label('Private key (.pem):'), self._path_picker(self.private, self.pick_private))
         layout.addLayout(form)
 
-        note = QLabel('The key ID and issue time are generated automatically. '
+        note = QLabel('The key ID and issue time are generated automatically.\n'
                       'Licenses are saved in Licensing/Issued_licenses.')
         note.setObjectName('helperText')
         note.setWordWrap(True)
+        note.setContentsMargins(0, 12, 0, 0)
         layout.addWidget(note)
 
         layout.addStretch()
@@ -369,6 +377,7 @@ class IssuerWindow(QWidget):
         self.issue_action.setCursor(Qt.PointingHandCursor)
         self.issue_action.clicked.connect(self.issue_license)
         action_row.addWidget(self.issue_action)
+        self._add_clear_button(action_row, self.clear_issue)
         self._add_close_button(action_row)
         layout.addLayout(action_row)
 
@@ -386,8 +395,9 @@ class IssuerWindow(QWidget):
         card, layout = self._create_card()
         title = QLabel('Verify License File')
         title.setObjectName('pageTitle')
-        note = QLabel('Checks the selected license against this computer, its current clock, '
-                      'and the selected public key. Run on the customer machine to check its machine ID.')
+        note = QLabel('Verify the signature and dates using the selected public key.\n'
+                      'Dates are checked against this computer’s clock.\n'
+                      'The recorded machine ID is shown without checking this computer.')
         note.setObjectName('helperText')
         note.setWordWrap(True)
         layout.addWidget(title)
@@ -399,12 +409,9 @@ class IssuerWindow(QWidget):
         self.verify_license_path.setPlaceholderText('Select license file (.lic)')
         self.verify_public_path = self._prepare_field(QLineEdit())
         self.verify_public_path.setPlaceholderText('Select public key file (.bin)')
-        self.verify_key_id = self._prepare_field(QLineEdit())
-        self.verify_key_id.setPlaceholderText('Automatic for keys generated by this window')
 
         form.addRow(self._field_label('License (.lic):'), self._path_picker(self.verify_license_path, self.pick_verify_license))
         form.addRow(self._field_label('Public key (.bin):'), self._path_picker(self.verify_public_path, self.pick_verify_public))
-        form.addRow(self._field_label('Key ID (optional):'), self.verify_key_id)
         layout.addLayout(form)
 
         self.verify_result = QLabel('')
@@ -413,18 +420,19 @@ class IssuerWindow(QWidget):
         self.verify_result.setVisible(False)
         layout.addWidget(self.verify_result)
 
-        for field in (self.verify_license_path, self.verify_public_path, self.verify_key_id):
+        for field in (self.verify_license_path, self.verify_public_path):
             field.textChanged.connect(self._clear_verify_result)
 
         layout.addStretch()
 
         action_row = QHBoxLayout()
         action_row.addStretch()
-        self.verify_action = QPushButton('Check license on this computer')
+        self.verify_action = QPushButton('Verify signature and dates')
         self.verify_action.setObjectName('issueAction')
         self.verify_action.setCursor(Qt.PointingHandCursor)
         self.verify_action.clicked.connect(self.check_license)
         action_row.addWidget(self.verify_action)
+        self._add_clear_button(action_row, self.clear_verify)
         self._add_close_button(action_row)
         layout.addLayout(action_row)
 
@@ -441,6 +449,37 @@ class IssuerWindow(QWidget):
     def _clear_verify_result(self):
         self.verify_result.clear()
         self.verify_result.setVisible(False)
+
+    @staticmethod
+    def _add_clear_button(row, callback):
+        button = QPushButton('Clear')
+        button.setObjectName('clearButton')
+        button.setCursor(Qt.PointingHandCursor)
+        button.clicked.connect(callback)
+        row.addWidget(button)
+
+    def clear_issue(self):
+        self.customer.clear()
+        self.machine.clear()
+        self.kind.setCurrentIndex(0)
+        self.expiry.setMinimumDate(_utc_today())
+        self.expiry.setDate(_utc_today().addDays(30))
+        self.registry.setText(str(issuer.ROOT / 'Licensing' / 'registry.db'))
+        self.private.clear()
+        self._show_expiry(self.kind.currentText())
+        self.customer.setFocus()
+
+    def clear_verify(self):
+        self.verify_license_path.clear()
+        self.verify_public_path.clear()
+        self._clear_verify_result()
+        self.verify_license_path.setFocus()
+
+    def _set_verify_status(self, status, detail):
+        color = '#15803d' if status == 'VALID' else '#b91c1c'
+        message = (f'<span style="color: {color}; font-weight: bold;">{escape(status)}</span><br>'
+                   f'<span style="color: #1e293b;">{escape(detail).replace(chr(10), "<br>")}</span>')
+        self._set_verify_result(message, state='valid' if status == 'VALID' else 'error')
 
     def _warn_field(self, widget, title, message):
         QMessageBox.warning(self, title, message)
@@ -514,7 +553,7 @@ class IssuerWindow(QWidget):
                 return
             license_file = Path(license_path)
             if not license_file.is_file():
-                self._set_verify_result('MISSING: License file was not found.', state='error')
+                self._set_verify_status('MISSING', 'License file was not found.')
                 self.verify_license_path.setFocus()
                 return
             public_file_path = Path(public_path)
@@ -522,40 +561,30 @@ class IssuerWindow(QWidget):
                 self._set_verify_result('Public key file was not found.', state='error')
                 self.verify_public_path.setFocus()
                 return
-            key_id_text = self.verify_key_id.text().strip()
-            if len(key_id_text) > 128:
-                self._set_verify_result(
-                    'Key ID must be 128 characters or fewer.',
-                    state='error'
-                )
-                self.verify_key_id.setFocus()
-                return
             try:
                 with public_file_path.open('rb') as public_file:
                     public = public_file.read(33)
-                derived_id = issuer.key_id_for_public_key(public)
-                key_id = key_id_text or derived_id
-                result = issuer.validate_license_file(license_path, {key_id: public})
+                result, machine = issuer.check_signature_and_dates(license_path, public)
             except (OSError, ValueError) as exc:
                 self._set_verify_result(f'Cannot read public key: {exc}', state='error')
                 self.verify_public_path.setFocus()
                 return
             messages = {
-                'VALID': 'Valid on this computer at the current time.',
+                'VALID': 'Signature and dates are valid.\nMachine matching was not checked.',
                 'MISSING': 'License file was not found.',
                 'MALFORMED': 'License or public key data is malformed.',
                 'INVALID_SIGNATURE': 'Signature does not match the selected public key.',
-                'UNKNOWN_KEY': 'The key ID does not match. For older licenses, enter the original key ID.',
-                'MACHINE_MISMATCH': 'The license belongs to a different machine.',
-                'MACHINE_ID_UNAVAILABLE': 'This computer’s required machine identifier is unavailable.',
+                'UNKNOWN_KEY': 'The selected public key does not match the license key ID.',
                 'EXPIRED': 'This license has expired.',
                 'NOT_YET_VALID': 'The current time is before the license issue time.',
                 'UNSUPPORTED_SCHEMA': 'The license format is not supported.',
                 'IO_ERROR': 'The license file could not be read.',
             }
             status = result.status.value
-            state = 'valid' if status == 'VALID' else 'error'
-            self._set_verify_result(f'{status}: {messages.get(status, "Unable to validate the license.")}', state=state)
+            detail = messages.get(status, 'Unable to validate the license.')
+            if status == 'VALID':
+                detail += f'\nRecorded machine ID: {machine or "Not required (demo)"}'
+            self._set_verify_status(status, detail)
         finally:
             self.verify_action.setEnabled(True)
 
@@ -563,7 +592,36 @@ class IssuerWindow(QWidget):
         value, ok = QInputDialog.getText(self, 'Private key passphrase', prompt, QLineEdit.Password)
         return value if ok else None
 
+    def _refresh_key_status(self):
+        name = self.key_name.currentText().lower()
+        paths = key_profile.read_profile(issuer.ROOT)
+        private = paths[f'{name.upper()}_PRIVATE_KEY']
+        public = paths[f'{name.upper()}_PUBLIC_KEY']
+        private_exists = private.exists() or private.is_symlink()
+        public_exists = public.exists() or public.is_symlink()
+        if not private_exists and not public_exists:
+            message = f'No {name} key files exist.\nA new key pair can be generated.'
+        else:
+            message = (f'{name.title()} key files already exist.\nGeneration is disabled to prevent replacement.\n\n'
+                       f'Private key: {"present" if private_exists else "missing"}.\n'
+                       f'Public key: {"present" if public_exists else "missing"}.')
+            if public_exists:
+                try:
+                    with public.open('rb') as stream:
+                        key_id = issuer.key_id_for_public_key(stream.read(33))
+                    message += f'\nPublic key ID: {key_id}\n\nVerify the pair in Prepare trusted key.'
+                except (OSError, ValueError):
+                    message += '\n\nPublic key could not be read as a valid Ed25519 key.'
+        self.key_status.setText(message)
+        state = 'exists' if private_exists or public_exists else 'missing'
+        if self.key_status.property('keyState') != state:
+            self.key_status.setProperty('keyState', state)
+            self.key_status.style().unpolish(self.key_status)
+            self.key_status.style().polish(self.key_status)
+        self.generate_key_action.setEnabled(not (private_exists or public_exists or self._key_generation_running))
+
     def generate_key(self):
+        self._key_generation_running = True
         self.generate_key_action.setEnabled(False)
         try:
             name = self.key_name.currentText().lower()
@@ -604,7 +662,8 @@ class IssuerWindow(QWidget):
             self.load_key_profile()
             self.pages.setCurrentIndex(1)
         finally:
-            self.generate_key_action.setEnabled(True)
+            self._key_generation_running = False
+            self._refresh_key_status()
 
     def issue_license(self):
         self.issue_action.setEnabled(False)
@@ -687,10 +746,9 @@ class IssuerWindow(QWidget):
             # Date picker represents the last valid UTC date; expiry is next midnight.
             expires = self.expiry.date().addDays(1).toString('yyyy-MM-dd') + 'T00:00:00Z' if kind in ('TRIAL', 'DEMO') else None
             try:
-                key_id = issuer.key_id_for_private_key(private, password)
                 license_id = issuer.issue(registry, private, password, customer=customer,
                                           machine_id=None if kind == 'DEMO' else machine, license_type=kind,
-                                          expires_at=expires, key_id=key_id)
+                                          expires_at=expires)
             except (OSError, ValueError, TypeError, sqlite3.Error) as exc:
                 QMessageBox.warning(self, 'License not issued', str(exc))
                 return

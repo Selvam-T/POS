@@ -8,7 +8,7 @@ import sys
 
 
 DEPLOYMENT_DIR = Path(__file__).resolve().parents[1]
-GENERATED_DIR = DEPLOYMENT_DIR / 'generated'
+GENERATED_DIR = DEPLOYMENT_DIR / 'version_info'
 DEFAULT_CONFIG = DEPLOYMENT_DIR.parent / 'Development' / 'src' / 'config.py'
 REQUIRED = ('APP_VERSION', 'DEVELOPER_NAME')
 

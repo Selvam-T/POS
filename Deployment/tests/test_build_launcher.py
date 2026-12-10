@@ -13,12 +13,41 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from PyQt5.QtWidgets import QApplication, QMessageBox
 from PyQt5.QtCore import QProcess
 import build_launcher
+from scripts import config_archive
 
 
 class BuildLauncherTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
+
+    def test_customer_id_is_session_metadata_not_config_setting(self):
+        with patch.object(build_launcher.environment_check, 'check_environment', return_value=[]):
+            window = build_launcher.BuildLauncher()
+            self.addCleanup(window.close)
+            before = window._form_values()
+            window.customer_id_field.setText('anu001')
+            self.assertIn('ANU001', window.customer_id_message.text())
+            self.assertEqual(window._form_values(), before)
+            window.customer_id_field.setText('bad id')
+            self.assertIn('must be', window.customer_id_message.text())
+
+    def test_archive_check_reports_first_archive_without_writing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config = root / 'Development/src/config.py'
+            config.parent.mkdir(parents=True)
+            shutil.copy2(build_launcher.ROOT / 'Development/src/config.py', config)
+            archive = root / 'Development/client_configs'
+            archive.mkdir(parents=True)
+            with patch.object(build_launcher, 'ROOT', root), \
+                 patch.object(build_launcher.environment_check, 'check_environment', return_value=[]):
+                window = build_launcher.BuildLauncher()
+                window.customer_id_field.setText('ANU001')
+                window._check_archive()
+                self.assertIn('No previous archive', window.archive_check_result.text())
+                self.assertEqual(list(archive.iterdir()), [])
+                window.close()
 
     def test_results_and_disabled_build(self):
         result = [build_launcher.environment_check.Check('Dependencies', False, 'Missing package')]
@@ -186,6 +215,9 @@ class BuildLauncherTests(unittest.TestCase):
                 window.loaded_values['PRODUCTION_MODE'] = True
                 with patch.object(window, 'refresh_checks'), patch.object(window, 'refresh_review'), \
                      patch.object(window, '_build_requirements', return_value=[]), \
+                     patch.object(config_archive, 'capture_build', return_value={}), \
+                     patch.object(config_archive, 'verify_build_inputs'), \
+                     patch.object(config_archive, 'record_success', return_value=(Path('archive.py'), Path('history.json'))), \
                      patch.object(QMessageBox, 'information') as message, \
                      patch.object(window.build_process, 'start') as start:
                     window.start_build(action)
@@ -203,6 +235,7 @@ class BuildLauncherTests(unittest.TestCase):
             window = build_launcher.BuildLauncher()
             with patch.object(window, 'refresh_checks'), patch.object(window, 'refresh_review'), \
                  patch.object(window, '_build_requirements', return_value=[]), \
+                 patch.object(config_archive, 'capture_build', return_value={}), \
                  patch.object(window.build_process, 'start') as start:
                 window.start_build('complete')
                 window._build_finished(1, QProcess.NormalExit)
@@ -211,6 +244,90 @@ class BuildLauncherTests(unittest.TestCase):
                 self.assertIn('Failed', window.build_heading.text())
                 self.assertFalse(window._building)
             window.close()
+
+    def test_changed_settings_stop_installer_before_packaging(self):
+        with patch.object(build_launcher.environment_check, 'check_environment', return_value=[]):
+            window = build_launcher.BuildLauncher()
+            with patch.object(window, 'refresh_checks'), patch.object(window, 'refresh_review'), \
+                 patch.object(window, '_build_requirements', return_value=[]), \
+                 patch.object(config_archive, 'capture_build', return_value={}), \
+                 patch.object(config_archive, 'verify_build_inputs', side_effect=ValueError('config.py changed')), \
+                 patch.object(config_archive, 'record_success') as record, \
+                 patch.object(window.build_process, 'start') as start:
+                window.start_build('complete')
+                window._build_finished(0, QProcess.NormalExit)
+                self.assertEqual(start.call_count, 1)
+                self.assertIn('Installer step skipped', window.build_output.toPlainText())
+                record.assert_not_called()
+            window.close()
+
+    def test_archive_failure_is_reported_separately_from_installer_success(self):
+        with patch.object(build_launcher.environment_check, 'check_environment', return_value=[]):
+            window = build_launcher.BuildLauncher()
+            with patch.object(window, 'refresh_checks'), patch.object(window, 'refresh_review'), \
+                 patch.object(window, '_build_requirements', return_value=[]), \
+                 patch.object(config_archive, 'capture_build', return_value={}), \
+                 patch.object(config_archive, 'verify_build_inputs'), \
+                 patch.object(config_archive, 'record_success', side_effect=OSError('disk full')), \
+                 patch.object(QMessageBox, 'warning') as warning, \
+                 patch.object(QMessageBox, 'information') as information, \
+                 patch.object(window.build_process, 'start'):
+                window.start_build('complete')
+                window._build_finished(0, QProcess.NormalExit)
+                window._build_finished(0, QProcess.NormalExit)
+                self.assertIn('Installer build succeeded', warning.call_args.args[2])
+                self.assertIn('disk full', warning.call_args.args[2])
+                information.assert_not_called()
+            window.close()
+
+    def test_settings_changed_during_installer_are_not_archived(self):
+        with patch.object(build_launcher.environment_check, 'check_environment', return_value=[]):
+            window = build_launcher.BuildLauncher()
+            with patch.object(window, 'refresh_checks'), patch.object(window, 'refresh_review'), \
+                 patch.object(window, '_build_requirements', return_value=[]), \
+                 patch.object(config_archive, 'capture_build', return_value={}), \
+                 patch.object(config_archive, 'verify_build_inputs', side_effect=[None, ValueError('config.py changed')]), \
+                 patch.object(config_archive, 'record_success') as record, \
+                 patch.object(QMessageBox, 'warning') as warning, \
+                 patch.object(window.build_process, 'start'):
+                window.start_build('complete')
+                window._build_finished(0, QProcess.NormalExit)
+                window._build_finished(0, QProcess.NormalExit)
+                record.assert_not_called()
+                self.assertIn('config.py changed', warning.call_args.args[2])
+            window.close()
+
+    def test_successful_installer_creates_archive_once_and_history_each_time(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config = root / 'Development/src/config.py'
+            config.parent.mkdir(parents=True)
+            shutil.copy2(build_launcher.ROOT / 'Development/src/config.py', config)
+            original, _, values = build_launcher.config_editor.read_config(config)
+            values['PRODUCTION_MODE'] = True
+            build_launcher.config_editor.apply_config(config, original, values)
+            archive = root / 'Development/client_configs'
+            archive.mkdir(parents=True)
+            with patch.object(build_launcher, 'ROOT', root), \
+                 patch.object(build_launcher.environment_check, 'check_environment', return_value=[]), \
+                 patch.object(build_launcher.review_inputs, 'licensing', return_value=(['key'], True, 'Matches')), \
+                 patch.object(config_archive.review_inputs.build_exe, 'validate_production_license_key'), \
+                 patch.object(config_archive.review_inputs, 'expected_key_id', return_value='key'):
+                window = build_launcher.BuildLauncher()
+                window.customer_id_field.setText('ANU001')
+                with patch.object(window, 'refresh_checks'), patch.object(window, 'refresh_review'), \
+                     patch.object(window, '_build_requirements', return_value=[]), \
+                     patch.object(QMessageBox, 'information') as message, \
+                     patch.object(window.build_process, 'start'):
+                    for expected in ('Configuration archived:', 'Configuration unchanged; no new archive created.'):
+                        window.start_build('complete')
+                        window._build_finished(0, QProcess.NormalExit)
+                        window._build_finished(0, QProcess.NormalExit)
+                        self.assertIn(expected, message.call_args.args[2])
+                self.assertEqual(len(list(archive.glob('*_config.py'))), 1)
+                self.assertEqual(len(list(archive.glob('*_metadata.json'))), 1)
+                self.assertEqual(len(list(archive.glob('build_*.json'))), 2)
+                window.close()
 
     def test_build_gates_distinguish_executable_and_installer(self):
         with patch.object(build_launcher.environment_check, 'check_environment', return_value=[]):

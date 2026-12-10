@@ -13,7 +13,6 @@ from PyQt5.QtWidgets import QApplication, QPushButton
 
 from components import issuer_window as gui
 import issuer
-from modules.licensing.machine_id import MachineIdResult, Status
 
 MACHINE = 'SPOS1-UUID-' + 'A' * 64
 
@@ -164,58 +163,61 @@ class GuiTests(unittest.TestCase):
 
     def test_selected_profile_automatically_populates_key_paths(self):
         profile = {'PRODUCTION_PUBLIC_KEY': self.public, 'PRODUCTION_PRIVATE_KEY': self.private,
-                   'TEST_PUBLIC_KEY': self.root / 'test.bin', 'TEST_PRIVATE_KEY': self.root / 'test.pem'}
+                   'DEVELOPMENT_PUBLIC_KEY': self.root / 'development.bin', 'DEVELOPMENT_PRIVATE_KEY': self.root / 'development.pem'}
         with patch.object(gui.key_profile, 'read_profile', return_value=profile):
             self.window.profile_selection.setCurrentText('Production')
             self.assertEqual(self.window.prepare_public.text(), str(self.public))
             self.assertEqual(self.window.prepare_private.text(), str(self.private))
-            self.assertIn('PRODUCTION', self.window.profile_label.text())
             self.window.apply_key_action.setEnabled(True)
-            self.window.profile_selection.setCurrentText('Test')
-            self.assertEqual(self.window.prepare_public.text(), str(profile['TEST_PUBLIC_KEY']))
+            self.window.profile_selection.setCurrentText('Development')
+            self.assertEqual(self.window.prepare_public.text(), str(profile['DEVELOPMENT_PUBLIC_KEY']))
         self.assertFalse(self.window.apply_key_action.isEnabled())
 
-    def test_check_license_uses_selected_public_key_and_local_machine(self):
-        key_id = issuer.key_id_for_private_key(self.private, 'test-passphrase-only')
+    def test_check_license_verifies_signature_and_dates_without_local_machine(self):
         registry = self.root / 'registry.db'
         license_id = issuer.issue(registry, self.private, 'test-passphrase-only',
                                   customer='Test', machine_id=MACHINE, license_type='PERPETUAL',
-                                  expires_at=None, key_id=key_id)
+                                  expires_at=None)
         license_file = self.root / 'test.lic'
         issuer.export_license(registry, license_id, license_file)
         self.window.verify_license_path.setText(str(license_file))
         self.window.verify_public_path.setText(str(self.public))
-        actual_validate = issuer.validate_license_file
-        def simulate_machine(path, keys):
-            return actual_validate(path, keys, machine_id_factory=lambda **_: MachineIdResult(Status.OK, MACHINE))
-        with patch.object(issuer, 'validate_license_file', side_effect=simulate_machine):
-            self.window.check_license()
-            self.assertTrue(self.window.verify_result.text().startswith('VALID:'))
-            self.window.verify_key_id.setText('incorrect-key')
-            self.assertEqual(self.window.verify_result.text(), '')
-            self.window.check_license()
-            self.assertTrue(self.window.verify_result.text().startswith('UNKNOWN_KEY:'))
+        self.window.check_license()
+        self.assertIn('>VALID</span><br>', self.window.verify_result.text())
+        self.assertIn(MACHINE, self.window.verify_result.text())
+        self.assertIn('Machine matching was not checked', self.window.verify_result.text())
+        self.assertFalse(hasattr(self.window, 'verify_key_id'))
+        document = json.loads(license_file.read_bytes())
+        document['machine_id'] = 'SPOS1-UUID-' + 'B' * 64
+        license_file.write_text(json.dumps(document), encoding='utf-8')
+        self.window.check_license()
+        self.assertIn('>INVALID_SIGNATURE</span><br>', self.window.verify_result.text())
 
-    def test_check_license_accepts_legacy_key_id(self):
-        registry = self.root / 'registry.db'
-        license_id = issuer.issue(registry, self.private, 'test-passphrase-only',
-                                  customer='Test', machine_id=MACHINE, license_type='PERPETUAL',
-                                  expires_at=None, key_id='test-key')
-        license_file = self.root / 'legacy.lic'
-        issuer.export_license(registry, license_id, license_file)
-        self.window.verify_license_path.setText(str(license_file))
-        self.window.verify_public_path.setText(str(self.public))
-        self.window.verify_key_id.setText('test-key')
-        actual_validate = issuer.validate_license_file
-        with patch.object(issuer, 'validate_license_file',
-                          side_effect=lambda path, keys: actual_validate(
-                              path, keys, machine_id_factory=lambda **_: MachineIdResult(Status.OK, MACHINE))):
-            self.window.check_license()
-        self.assertTrue(self.window.verify_result.text().startswith('VALID:'))
+    def test_clear_buttons_restore_tab_defaults(self):
+        self.window.customer.setText('Customer')
+        self.window.machine.setText(MACHINE)
+        self.window.kind.setCurrentText('TRIAL')
+        self.window.registry.setText('custom.db')
+        self.window.private.setText('custom.pem')
+        self.window.clear_issue()
+        self.assertEqual(self.window.customer.text(), '')
+        self.assertEqual(self.window.machine.text(), '')
+        self.assertEqual(self.window.kind.currentText(), 'PERPETUAL')
+        self.assertEqual(self.window.expiry.date(), gui._utc_today().addDays(30))
+        self.assertEqual(self.window.registry.text(), str(issuer.ROOT / 'Licensing' / 'registry.db'))
+        self.assertEqual(self.window.private.text(), '')
+        self.window.verify_license_path.setText('license.lic')
+        self.window.verify_public_path.setText('public.bin')
+        self.window._set_verify_result('Previous result')
+        self.window.clear_verify()
+        self.assertEqual(self.window.verify_license_path.text(), '')
+        self.assertEqual(self.window.verify_public_path.text(), '')
+        self.assertEqual(self.window.verify_result.text(), '')
+        self.assertTrue(self.window.verify_result.isHidden())
 
     def test_generate_key_pair_in_licensing_folder(self):
-        directory = self.root / 'Licensing' / 'keys' / 'test'
-        self.window.key_name.setCurrentText('Test')
+        directory = self.root / 'Licensing' / 'keys' / 'development'
+        self.window.key_name.setCurrentText('Development')
         with patch.object(issuer, 'ROOT', self.root), \
              patch.object(self.window, '_password', return_value='test-passphrase-only'), \
              patch.object(gui.QMessageBox, 'information') as info, \
@@ -223,9 +225,28 @@ class GuiTests(unittest.TestCase):
             self.window.generate_key()
             warning.assert_not_called()
             info.assert_called_once()
-        self.assertTrue((directory / 'test-private.pem').is_file())
-        self.assertTrue((directory / 'test-public.bin').is_file())
-        self.assertEqual(self.window.private.text(), str(directory / 'test-private.pem'))
+        self.assertTrue((directory / 'development-private.pem').is_file())
+        self.assertTrue((directory / 'development-public.bin').is_file())
+        self.assertEqual(self.window.private.text(), str(directory / 'development-private.pem'))
+
+    def test_generation_status_prevents_replacing_existing_or_partial_pair(self):
+        directory = self.root / 'Licensing' / 'keys' / 'production'
+        directory.mkdir(parents=True)
+        private = directory / 'production-private.pem'
+        public = directory / 'production-public.bin'
+        with patch.object(issuer, 'ROOT', self.root):
+            self.window.key_name.setCurrentText('Production')
+            self.window._refresh_key_status()
+            self.assertTrue(self.window.generate_key_action.isEnabled())
+            private.write_bytes(b'existing private key')
+            self.window._refresh_key_status()
+            self.assertFalse(self.window.generate_key_action.isEnabled())
+            self.assertIn('Public key: missing', self.window.key_status.text())
+            public.write_bytes(self.public.read_bytes())
+            self.window._refresh_key_status()
+            self.assertFalse(self.window.generate_key_action.isEnabled())
+            self.assertIn(issuer.key_id_for_public_key(public.read_bytes()), self.window.key_status.text())
+            self.assertEqual(private.read_bytes(), b'existing private key')
 
 
 if __name__ == '__main__':

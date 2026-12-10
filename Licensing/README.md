@@ -12,7 +12,7 @@ private keys, and registry do not belong in a customer installation.
 | `issuer.py` | Starts the issuer window without arguments; also provides command-line key generation, issuance, export, and verification. |
 | `components/issuer_window.py` | Implements the **Generate key pair**, **Prepare trusted key**, **Issue license**, and **Check license** screens. It is launched by `issuer.py`. |
 | `components/issuer_style.qss` | Styles the issuer window; it is loaded by `issuer_window.py`. |
-| `keys/test/` | Test public and private key pair. |
+| `keys/development/` | Development public and private key pair. |
 | `keys/production/` | Production public and private key pair. |
 | `components/key_profile.py` | Provides the fixed key paths to the issuer and production build check. |
 | `components/prepare_public_key.py` | Verifies key pairs and provides the trusted-key update used by the issuer window; its command-line interface prints a public-key entry. |
@@ -40,12 +40,33 @@ private key, passphrase, and registry. Losing the private key or its passphrase
 prevents issuing new licenses with that key; losing the registry loses its
 issuance history unless restored from backup.
 
+## Backup attention
+
+**No separate backup has been recorded or verified for this project.** The files
+in the project folder are working copies, and Git does not back up the ignored
+licensing files. Arrange a secure backup outside the project and confirm that
+it can be restored.
+
+Back up:
+
+- The production private key and matching public key in `keys/production/`.
+  Preserve the private key's passphrase securely and separately from the key.
+- The Development key pair if it is needed for development licenses.
+- `registry.db` and any other issuance registries; use a SQLite-aware backup or
+  close the issuer first. They contain the records needed to re-export licenses.
+- `Issued_licenses/` copies and `Development/client_configs/` archives and build
+  history, if needed for customer support and release records.
+
+Also back up customer databases and runtime data as appropriate. Losing the
+production private key or its passphrase prevents issuing further licenses with
+that key. Review and update this section when a backup has been established.
+
 ## Moving to another developer computer
 
 GitHub does not contain the following ignored local files. Keep secure backups
 and restore the files you need after cloning the repository:
 
-- `Licensing/keys/test/` and `Licensing/keys/production/`: the private `.pem`
+- `Licensing/keys/development/` and `Licensing/keys/production/`: the private `.pem`
   and matching public `.bin` files. They are not tied to a computer and remain
   valid on the replacement machine. Store each private-key passphrase securely
   and separately; it is not in Git or in the public key.
@@ -91,12 +112,14 @@ environment. Install the dependencies in `Development/requirements.txt` first.
    .\.venv\Scripts\python.exe Licensing\issuer.py
    ```
 
-   In **Generate key pair**, select **Test** or **Production** and provide a
+   In **Generate key pair**, select **Development** or **Production** and provide a
    passphrase of at least 12 characters. The window creates the pair in
-   `Licensing/keys/test/` or `Licensing/keys/production/`. It does not
+   `Licensing/keys/development/` or `Licensing/keys/production/`. The tab shows
+   existing files and the public key ID; generation is disabled if either key
+   file exists. Verify the pair in **Prepare trusted key**. It does not
    overwrite existing keys. Preserve the pair; do not generate one per customer.
 
-2. **Prepare the trusted key.** In **Prepare trusted key**, select **Test** or **Production** to load its key paths, click **Verify key pair**, and enter the
+2. **Prepare the trusted key.** In **Prepare trusted key**, select **Development** or **Production** to load its key paths, click **Verify key pair**, and enter the
    passphrase. Review the displayed key ID and existing trusted key IDs, then
    click **Apply trusted key** and confirm. This replaces the trusted-key
    mapping in `Development/src/modules/licensing/trusted_keys.py` with the
@@ -105,13 +128,13 @@ environment. Install the dependencies in `Development/requirements.txt` first.
    Changing the selection alone does not change the trusted key:
    verify and apply it.
    Do this once for each key used by a given POS source configuration: use the
-   test pair for development testing; switch to the separate production pair
+   development pair for development testing; switch to the separate production pair
    before building a customer release. Rebuild the customer application after
    changing the trusted key. You do not need to repeat this for each customer
    when issuing with the same key. Replacing the mapping removes previously
    trusted keys; licenses signed by them will not validate in the new build.
    The production executable build checks that the production public key
-   differs from the test public key, and that the configured
+   differs from the development public key, and that the configured
    trusted key matches it. Both public key files must exist for this check.
    This verifies configuration, not whether a developer correctly labelled the
    keys. The customer application does not read the private key.
@@ -126,15 +149,16 @@ environment. Install the dependencies in `Development/requirements.txt` first.
    passphrase, signs and records the license, and exports a `.lic` file to
    `Issued_licenses/`. Provide that file to the customer for activation.
 
-   A demo may be signed with the test or production private key, depending on
-   the POS application receiving it. Use the test private key when that POS
-   trusts the test public key; use the production private key when it trusts
+   A demo may be signed with the development or production private key, depending on
+   the POS application receiving it. Use the development private key when that POS
+   trusts the development public key; use the production private key when it trusts
    the production public key. The license type does not select the signing key.
 
 4. **Check a license when needed.** In **Check license**, select the `.lic` and
-   corresponding public `.bin`. The check uses the current computer's machine
-   ID and clock; a mismatch on the developer's computer does not mean it will
-   fail on the customer's computer.
+   corresponding public `.bin`, then select **Verify signature and dates**.
+   The check uses the current computer's clock and displays the signed machine
+   ID when validation succeeds. It does not compare that ID with this computer
+   or establish that the license matches the customer's current machine.
 
 `issuer.py` also supports command-line operations, including exporting an
 existing license by ID. Run `issuer.py --help` for the available commands and

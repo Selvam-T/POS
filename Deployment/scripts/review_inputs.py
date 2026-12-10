@@ -29,7 +29,7 @@ def trusted_key_profile(root):
         if len(entries) != 1:
             return None
         trusted = ast.literal_eval(entries[0])
-        for profile in ('test', 'production'):
+        for profile in ('development', 'production'):
             try:
                 public = (root / 'Licensing/keys' / profile / f'{profile}-public.bin').read_bytes()
             except OSError:
@@ -54,21 +54,21 @@ def licensing(root, profile='production'):
     keys = ast.literal_eval(entries[0])
     if not isinstance(keys, dict) or not keys or any(not isinstance(k, str) or not k for k in keys):
         raise ValueError('No usable trusted key IDs found')
-    if profile == 'test':
-        public_path = root / 'Licensing/keys/test/test-public.bin'
+    if profile == 'development':
+        public_path = root / 'Licensing/keys/development/development-public.bin'
         try:
             public = public_path.read_bytes()
         except OSError as exc:
-            return list(keys), False, f'Cannot read test public key: {exc}'
+            return list(keys), False, f'Cannot read development public key: {exc}'
         if len(public) != 32:
-            return list(keys), False, 'Test public key must be a 32-byte Ed25519 key'
+            return list(keys), False, 'Development public key must be a 32-byte Ed25519 key'
         key_id = 'ed25519-' + hashlib.sha256(public).hexdigest()[:32]
         if keys != {key_id: public.hex()}:
-            return list(keys), False, f'Trusted key does not match the test key.\nExpected: {key_id}'
+            return list(keys), False, f'Trusted key does not match the development key.\nExpected: {key_id}'
         production_path = root / 'Licensing/keys/production/production-public.bin'
         if production_path.is_file() and production_path.read_bytes() == public:
-            return list(keys), False, 'Test and production public keys must be different'
-        return list(keys), True, 'Trusted key matches the test key.'
+            return list(keys), False, 'Development and production public keys must be different'
+        return list(keys), True, 'Trusted key matches the development key.'
     try:
         build_exe.validate_production_license_key(root)
         return list(keys), True, 'Trusted key matches the production key.'

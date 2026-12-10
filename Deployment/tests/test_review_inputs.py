@@ -16,21 +16,21 @@ class ReviewInputsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             public = b't' * 32
-            profile = root / 'Licensing/keys/test/test-public.bin'
+            profile = root / 'Licensing/keys/development/development-public.bin'
             profile.parent.mkdir(parents=True)
             profile.write_bytes(public)
             trusted = root / 'Development/src/modules/licensing/trusted_keys.py'
             trusted.parent.mkdir(parents=True)
             key_id = 'ed25519-' + hashlib.sha256(public).hexdigest()[:32]
             trusted.write_text(f'_PUBLIC_KEYS_HEX = {{{key_id!r}: {public.hex()!r}}}')
-            self.assertEqual(review_inputs.trusted_key_profile(root), 'test')
-            _, valid, _ = review_inputs.licensing(root, 'test')
+            self.assertEqual(review_inputs.trusted_key_profile(root), 'development')
+            _, valid, _ = review_inputs.licensing(root, 'development')
             self.assertTrue(valid)
             trusted.write_text(f'_PUBLIC_KEYS_HEX = {{{key_id!r}: "00"}}')
             self.assertIsNone(review_inputs.trusted_key_profile(root))
-            _, valid, detail = review_inputs.licensing(root, 'test')
+            _, valid, detail = review_inputs.licensing(root, 'development')
             self.assertFalse(valid)
-            self.assertIn('test key', detail)
+            self.assertIn('development key', detail)
 
     def test_database_integrity_and_missing_or_invalid_database(self):
         with tempfile.TemporaryDirectory() as folder:

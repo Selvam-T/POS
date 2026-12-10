@@ -1,74 +1,81 @@
+/* Activation dialog: neutral surfaces with green action colors. */
 QDialog#activationDialog {
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 #4caf50, stop:0.5 #66bb6a, stop:1 #81c784);
-    font-family: Arial, sans-serif;
+    background-color: #cfe8d3;
+    color: #1e293b;
+    font-family: 'Segoe UI';
     font-size: 14px;
-    color: #1b5e20;
 }
 QFrame#activationCard {
     background-color: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
+    border: 1px solid #dce7dd;
+    border-radius: 8px;
 }
 QLabel#activationTitle {
     background-color: transparent;
-    color: #ffffff;
-    font-size: 22px;
+    color: #0f172a;
+    font-size: 23px;
     font-weight: 700;
 }
-QLabel#activationInstruction, QLabel#activationFieldLabel {
+QLabel#activationInstruction {
     background-color: transparent;
-    color: #64748b;
-    font-size: 13px;
+    color: #000000;
+    font-size: 15px;
 }
 QLabel#activationFieldLabel {
+    background-color: transparent;
     color: #334155;
+    font-size: 13px;
     font-weight: 600;
 }
 QLineEdit#activationMachineId {
     background-color: #ffffff;
     color: #0f172a;
-    border: 1px solid #bdc3c7;
-    border-radius: 8px;
-    padding: 6px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 6px;
     min-height: 24px;
-    selection-background-color: #a5d6a7;
+    font-size: 16px;
+    selection-background-color: #c8e4ce;
     selection-color: #0f172a;
 }
+QLineEdit#activationMachineId:focus { border: 2px solid #64a772; }
 QLabel#activationError {
     background-color: transparent;
-    color: #a21c1c;
+    color: #991b1b;
     font-size: 13px;
 }
 QPushButton#activationPrimary, QPushButton#activationSecondary, QPushButton#activationClose {
-    font-family: Arial, sans-serif;
-    border-radius: 8px;
-    padding: 9px 20px;
+    border-radius: 7px;
+    padding: 8px 15px;
     font-size: 14px;
-    font-weight: 600;
     min-height: 24px;
 }
 QPushButton#activationPrimary {
-    background-color: #2e7d32;
-    color: #ffffff;
-    border: 1px solid #1b5e20;
+    background-color: #f0dfcf;
+    color: #693e22;
+    border: 1px solid #d1b294;
+    font-weight: 600;
 }
-QPushButton#activationPrimary:hover { background-color: #256528; }
-QPushButton#activationPrimary:pressed { background-color: #1b4d1e; }
+QPushButton#activationPrimary:hover { background-color: #e9d2bc; }
+QPushButton#activationPrimary:pressed { background-color: #ddbea2; }
 QPushButton#activationSecondary {
-    background-color: #ffffff;
-    color: #334155;
-    border: 1px solid #cbd5e1;
+    background-color: #dcefe0;
+    color: #20582c;
+    border: 1px solid #a8cfae;
+    font-weight: 600;
 }
-QPushButton#activationSecondary:hover { background-color: #f1f5f9; }
+QPushButton#activationSecondary:hover { background-color: #cae5d0; }
+QPushButton#activationSecondary:pressed { background-color: #b6d8be; }
 QPushButton#activationClose {
-    background-color: #e2e8f0;
-    color: #334155;
-    border: 1px solid #cbd5e1;
+    background-color: #dce8ff;
+    color: #173a7a;
+    border: 1px solid #a9bfe8;
+    font-weight: 600;
 }
-QPushButton#activationClose:hover { background-color: #cbd5e1; }
+QPushButton#activationClose:hover { background-color: #cbdcff; }
+QPushButton#activationClose:pressed { background-color: #b3c9f3; }
 QPushButton#activationSecondary:disabled, QPushButton#activationPrimary:disabled {
-    color: #94a3b8;
-    background-color: #f1f5f9;
-    border-color: #e2e8f0;
+    background-color: #e5e7eb;
+    color: #64748b;
+    border-color: #cbd5e1;
 }

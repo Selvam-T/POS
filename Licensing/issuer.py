@@ -21,7 +21,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from modules.licensing.machine_id import MachineIdResult, Status
 from modules.licensing.validator import (
-    MACHINE_ID, ValidationStatus, canonical_payload, validate_license_bytes, validate_license_file,
+    MACHINE_ID, MAX_LICENSE_BYTES, ValidationResult, ValidationStatus, canonical_payload, validate_license_bytes,
 )
 
 
@@ -90,7 +90,7 @@ def _load_key(path, password):
 
 
 def issue(registry_path, private_path, password, *, customer, machine_id,
-          license_type, expires_at, key_id, license_id=None, replaces=None, now=None):
+          license_type, expires_at, license_id=None, replaces=None, now=None):
     """Sign, self-validate and record. Export separately with export_license."""
     if license_type == 'DEMO':
         if machine_id is not None:
@@ -102,15 +102,16 @@ def issue(registry_path, private_path, password, *, customer, machine_id,
         raise ValueError('Issue time must be timezone-aware')
     now = now.astimezone(timezone.utc).replace(microsecond=0)
     license_id = license_id or str(uuid.uuid4())
+    key = _load_key(private_path, password)
+    public = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    key_id = key_id_for_public_key(public)
     payload = {'schema_version': 1, 'license_id': license_id, 'customer_name': customer,
                'machine_id': machine_id, 'license_type': license_type,
                'issued_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'), 'expires_at': expires_at,
                'key_id': key_id}
-    key = _load_key(private_path, password)
     signature = key.sign(canonical_payload(payload))
     document = {**payload, 'signature': base64.b64encode(signature).decode('ascii')}
     data = (json.dumps(document, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
-    public = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
     checked = validate_license_bytes(data, {key_id: public}, now=now,
         machine_id_factory=lambda **_: MachineIdResult(Status.OK, machine_id))
     if checked.status != ValidationStatus.VALID:
@@ -171,6 +172,28 @@ def key_id_for_public_key(public):
     return 'ed25519-' + hashlib.sha256(public).hexdigest()[:32]
 
 
+def check_signature_and_dates(path, public, *, now=None):
+    """Check a signed license without claiming it matches the local computer."""
+    key_id = key_id_for_public_key(public)
+    try:
+        with Path(path).open('rb') as stream:
+            data = stream.read(MAX_LICENSE_BYTES + 1)
+    except FileNotFoundError:
+        return ValidationResult(ValidationStatus.MISSING), None
+    except OSError:
+        return ValidationResult(ValidationStatus.IO_ERROR), None
+    try:
+        candidate = json.loads(data.decode('utf-8'))
+        machine = candidate.get('machine_id') if isinstance(candidate, dict) else None
+    except (ValueError, UnicodeError, RecursionError):
+        machine = None
+    # Only use the signed ID as a placeholder for the validator's machine check;
+    # the validator verifies the signature and fields before using this value.
+    result = validate_license_bytes(data, {key_id: public}, now=now,
+                                    machine_id_factory=lambda **_: MachineIdResult(Status.OK, machine))
+    return result, machine if result.status == ValidationStatus.VALID else None
+
+
 def main(argv=None):
     if argv is None and len(sys.argv) == 1:
         from components.issuer_window import launch
@@ -181,7 +204,7 @@ def main(argv=None):
     gen.add_argument('--private', required=True)
     gen.add_argument('--public', required=True)
     new = commands.add_parser('issue', help='Issue a license after manual customer approval')
-    for name in ('registry', 'private', 'key-id', 'type'):
+    for name in ('registry', 'private', 'type'):
         new.add_argument('--' + name, required=True)
     new.add_argument('--output', help='Optional output path; defaults to Licensing/Issued_licenses')
     new.add_argument('--customer')
@@ -193,10 +216,9 @@ def main(argv=None):
     export.add_argument('--registry', required=True)
     export.add_argument('--license-id', required=True)
     export.add_argument('--output', required=True)
-    verify = commands.add_parser('verify', help='Verify a license against this Windows machine')
+    verify = commands.add_parser('verify', help='Verify license signature and dates')
     verify.add_argument('--license', required=True)
     verify.add_argument('--public', required=True)
-    verify.add_argument('--key-id', required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == 'keygen':
@@ -209,8 +231,10 @@ def main(argv=None):
             export_license(args.registry, args.license_id, args.output)
             print('License exported.')
         elif args.command == 'verify':
-            result = validate_license_file(args.license, {args.key_id: Path(args.public).read_bytes()})
+            result, machine = check_signature_and_dates(args.license, Path(args.public).read_bytes())
             print(f'License status: {result.status.value}')
+            if result.status == ValidationStatus.VALID:
+                print(f'Recorded machine ID: {machine or "Not required (demo)"}')
             return 0 if result.status == ValidationStatus.VALID else 1
         else:
             if args.from_license:
@@ -224,7 +248,7 @@ def main(argv=None):
             password = getpass.getpass('Private key passphrase: ')
             license_id = issue(args.registry, args.private, password, customer=customer,
                                machine_id=machine, license_type=args.type,
-                               expires_at=args.expires_at, key_id=args.key_id,
+                               expires_at=args.expires_at,
                                license_id=args.license_id, replaces=args.from_license)
             try:
                 if args.output:

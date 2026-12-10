@@ -30,7 +30,7 @@ The issuer signs every field except `signature` as UTF-8 JSON with sorted keys, 
 
 A valid demo license can be copied and used on multiple computers until its expiry; offline validation cannot limit simultaneous copies or remotely revoke it. Login credentials are still required. A demo license does not automatically change the database or restrict POS features.
 
-A demo license may use the test or production signing key: choose the private key matching the public key trusted by the POS build that will use it. Test and production describe the key environment, not the license type.
+A demo license may use the development or production signing key: choose the private key matching the public key trusted by the POS build that will use it. Development and production describe the key environment, not the license type.
 
 Ed25519 is the selected algorithm. Changing it requires coordinated issuer, client, key, format, and verification changes, plus a compatibility or reissue plan; changing `config.py` alone is insufficient.
 
@@ -52,7 +52,7 @@ The validator returns the first applicable status. The activation dialog transla
 
 ## Developer issuer
 
-`Licensing/issuer.py` opens the developer interface in `Licensing/components/issuer_window.py`. It creates passphrase-encrypted Ed25519 private keys and corresponding public keys, issues licenses, and maintains a SQLite registry. Key pairs reside in `Licensing/keys/test/` and `Licensing/keys/production/`; the registry defaults to `Licensing/registry.db`. The issuer, registry, and private key must not be included in customer builds. Git ignores the private `.pem`, public `.bin`, registry `.db`, and issued `.lic` files; ignoring them does not prevent other users from accessing them or provide a backup. Use Windows access controls and separate secure backups. Keep test and production keys and registries separate.
+`Licensing/issuer.py` opens the developer interface in `Licensing/components/issuer_window.py`. It creates passphrase-encrypted Ed25519 private keys and corresponding public keys, issues licenses, and maintains a SQLite registry. Key pairs reside in `Licensing/keys/development/` and `Licensing/keys/production/`; the registry defaults to `Licensing/registry.db`. The issuer, registry, and private key must not be included in customer builds. Git ignores the private `.pem`, public `.bin`, registry `.db`, and issued `.lic` files; ignoring them does not prevent other users from accessing them or provide a backup. Use Windows access controls and separate secure backups. Keep development and production keys and registries separate.
 
 The private `.pem` signs licenses and must remain secret. The corresponding public `.bin` lets the client verify signatures; it cannot sign a license. Preserve the matching key pair and private-key passphrase: losing the private key or passphrase prevents issuing more licenses under that key. Existing signed licenses can still be verified with the trusted public key. A new key needs a client trust update before its licenses can be accepted.
 
@@ -64,13 +64,13 @@ Client trust is configured in `Development/src/modules/licensing/trusted_keys.py
 
 ### Provisioning a production public key
 
-1. Generate a dedicated production key pair in the developer issuer, separate from all test keys. Protect and back up the encrypted private key and its passphrase separately.
+1. Generate a dedicated production key pair in the developer issuer, separate from all development keys. Protect and back up the encrypted private key and its passphrase separately.
 2. In **Prepare trusted key**, select **Production** to load its key paths, click **Verify key pair**, and enter the passphrase. Review the verified key ID and currently trusted IDs.
 3. Click **Apply trusted key** and confirm. The tool replaces the mapping in `trusted_keys.py` with the verified public key. Existing keys are removed from that source configuration, so licenses signed by them will not validate in a build using it. Build the customer application after applying the production key. Deploy only the public key in the client; never include the private key, passphrase, or registry.
 
 Prepare a key when configuring a test environment or changing the key trusted by a future build; it is not necessary for every license issued with the same key. Existing customer installations require a software update to trust a newly configured key. The separate `prepare_public_key.py` command-line interface can also verify a pair and print its public entry without modifying files.
 
-The issuer's dropdown selects a pair from the fixed test or production key folder. Selecting a profile alone does not update the trusted mapping. The production build checks the production public key against the mapping and rejects an identical test key. Trial and perpetual licenses both require a machine ID; test and production refer to distinct signing keys, not license types.
+The issuer's dropdown selects a pair from the fixed development or production key folder. Selecting a profile alone does not update the trusted mapping. The production build checks the production public key against the mapping and rejects an identical development key. Trial and perpetual licenses both require a machine ID; development and production refer to distinct signing keys, not license types.
 
 The registry records each signed license, unique ID, customer, machine ID, type, dates, key ID, status, and optional replaced-license ID. It can re-export a recorded license and reuse a customer and machine ID for a new license. If the registry is lost, restore a backup to recover those records and exports. Without a backup, the developer can start a new registry and issue a new license with the same private key and the customer's machine ID, but the previous records and IDs are not recovered. Reissue does not revoke an earlier offline license; offline clients cannot be remotely revoked. A compromised private key requires a trusted-client-key replacement plan.
 
@@ -80,7 +80,7 @@ Start the interface from the repository root with:
 .\.venv\Scripts\python.exe Licensing\issuer.py
 ```
 
-Choose **Generate key pair**, select **Test** or **Production**, and supply and confirm a passphrase of at least 12 characters. The tool creates the pair in the matching `Licensing/keys/` folder without overwriting existing files. Keep the passphrase separate from the private key.
+Choose **Generate key pair**, select **Development** or **Production**, and supply and confirm a passphrase of at least 12 characters. The tool creates the pair in the matching `Licensing/keys/` folder without overwriting existing files. Keep the passphrase separate from the private key.
 
 Choose **Issue license**, enter the customer name, select `PERPETUAL`, `TRIAL`, or `DEMO`, and select the private key and registry database. A machine ID is required for trial and perpetual licenses and disabled for demo. The registry may be the default `Licensing/registry.db`, another `.db` directly in `Licensing/`, or a file outside the repository; the tool creates it on first issuance if it does not exist. A trial or demo's **Valid through** date is in UTC and remains valid through that calendar date; expiry is the following midnight UTC. Enter the private-key passphrase when prompted. The issuer derives the key ID from the public key and generates the issue time and license ID; customer information is not read from `config.py`. In the registry, an empty machine ID represents a demo license.
 
@@ -88,7 +88,7 @@ The interface exports the license to `Licensing/Issued_licenses/`, using a sanit
 
 The registry retains prior customer and machine information. The interface currently requires re-entering those details for a new license; the command-line interface also supports reuse and recovery of a recorded license. Reissuing does not revoke an earlier license.
 
-Choose **Check license** to select a license and its trusted public `.bin` key and check the signature, dates, and machine ID on the computer running the tool. A machine mismatch on the developer's computer does not establish a problem on the customer's computer. The key ID is derived automatically for keys issued by the window; enter the original key ID for older licenses that used a manually selected ID. This check does not modify the license or contact the customer.
+Choose **Check license** to select a license and its public `.bin` key and verify the signature and dates. The issuer derives the key ID automatically and displays the signed machine ID after successful verification. The check does not compare that ID with the current computer or establish whether it matches the customer's machine. It does not modify the license or contact the customer.
 
 ### Reviewing a replacement request
 

@@ -5,6 +5,10 @@
 !/Development/live_logs/.gitkeep
 /Development/backups/*
 !/Development/backups/.gitkeep
+# Customer configuration archives stay local; retain folder and guidance.
+/Development/client_configs/*
+!/Development/client_configs/.gitkeep
+!/Development/client_configs/README.md
 /Development/runtime_data/*
 !/Development/runtime_data/.gitkeep
 !/Development/runtime_data/json/
@@ -23,8 +27,8 @@
 !/Production/release/.gitkeep
 
 # Release metadata generated from config.py
-/Deployment/generated/*
-!/Deployment/generated/.gitkeep
+/Deployment/version_info/*
+!/Deployment/version_info/.gitkeep
 
 # Python-generated files
 __pycache__/

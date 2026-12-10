@@ -23,12 +23,12 @@ class BuildModeTests(unittest.TestCase):
             folder.mkdir()
             (folder / 'components').mkdir()
             shutil.copyfile(builder.ROOT / 'Licensing' / 'components' / 'key_profile.py', folder / 'components' / 'key_profile.py')
-            test_dir = folder / 'keys' / 'test'
+            test_dir = folder / 'keys' / 'development'
             prod_dir = folder / 'keys' / 'production'
             test_dir.mkdir(parents=True)
             prod_dir.mkdir(parents=True)
             test_key, prod_key = b't' * 32, b'p' * 32
-            (test_dir / 'test-public.bin').write_bytes(test_key)
+            (test_dir / 'development-public.bin').write_bytes(test_key)
             (prod_dir / 'production-public.bin').write_bytes(prod_key)
             trusted = root / 'Development/src/modules/licensing/trusted_keys.py'
             trusted.parent.mkdir(parents=True)

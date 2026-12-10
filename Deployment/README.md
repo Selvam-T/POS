@@ -15,7 +15,7 @@ starter data, then create an executable or customer installer.
 | `launchers/` | Windows batch files for opening the launcher or running build steps from a command line. |
 | `scripts/` | The Python helpers used to check inputs, edit settings, generate metadata and build releases. |
 | `installer/` | The Inno Setup installer definition, `SelvamPOS.iss`. |
-| `generated/` | Generated version information used by the executable and installer builds. `.gitkeep` preserves the folder in Git. |
+| `version_info/` | Generated version information used by the executable and installer builds. `.gitkeep` preserves the folder in Git. |
 | `tests/` | Automated deployment tests and the separate installer verification script. |
 
 The files in `launchers/` are:
@@ -33,6 +33,11 @@ The files in `scripts/` are:
 |---|---|
 | `environment_check.py` | Checks the developer computer's Python environment, build tools and required files. |
 | `config_editor.py` | Loads, validates and updates the launcher's selected `config.py` values. |
+| `archive_names.py` | Validates archive customer IDs and constructs safe configuration archive filenames. |
+| `config_archive.py` | Compares archived configurations and prepares companion metadata. |
+| `launcher_settings.py` | Builds the application settings form and handles its review and updates. |
+| `launcher_review.py` | Handles the licensing and starter-data review sections. |
+| `launcher_build.py` | Handles environment checks, build actions and progress output. |
 | `review_inputs.py` | Checks trusted keys and starter data for the review sections. |
 | `build_exe.py` | Builds the executable package and records build metadata. |
 | `build_installer.py` | Checks the executable package, stages starter data and creates the installer. |
@@ -69,7 +74,7 @@ variable to its full path before opening the launcher.
 
 Prepare the intended starter database in `Development/db/` and starter runtime
 files in `Development/runtime_data/`. These are local data and may need to be
-restored separately on a new build computer. Keep the intended test and
+restored separately on a new build computer. Keep the intended development and
 production public-key files available under `Licensing/keys/`. See the
 [Licensing guide](../Licensing/README.md) for key and registry handling.
 
@@ -111,6 +116,18 @@ The fields load the build settings from `Development/src/config.py`. These are
 shared project settings: review them for the intended customer before every
 customer build. They include:
 
+**Customer ID** is developer-side metadata for the planned configuration
+archive, not a setting in `config.py` or the customer application. Use the same
+ID for the customer even if their name changes. It accepts 1–32 letters or
+digits, with hyphens and underscores after the first character; IDs are
+canonicalized to uppercase. The field is required for a production installer
+and lasts only for the open launcher session. **Check saved configuration against archive** compares
+the saved `config.py` with the latest archive for that ID; it does not include
+unsaved form edits. A successful production installer build archives changed
+settings and records build history; executable-only and development builds do
+not. The launcher reports the result separately if archiving fails. See
+[client_configs/README.md](../Development/client_configs/README.md).
+
 - **Application:** `APP_VERSION`, developer and company names, address, starter
   database filename, login logo and Production Mode. The version uses
   `major.minor.patch` and determines the versioned installer filename.
@@ -141,20 +158,20 @@ window before reviewing. For details of the application settings, see
 ## 3. Licensing
 
 The trusted-key review shows the expected and found key IDs. Production Mode
-expects the **production** public key; development mode expects the **test**
+expects the **production** public key; development mode expects the **development**
 public key. A match identifies the public key the application will trust; it
 does not validate a particular customer's license.
 
 If the keys do not match:
 
 1. Open `Licensing/issuer.py` and choose **Prepare Trusted Key**.
-2. Select the appropriate production or test profile, then prepare and apply it.
+2. Select the appropriate production or development profile, then prepare and apply it.
 3. Return to the launcher and click **Recheck key**.
 
 For a production build, select whether the customer's license has already been
 issued and confirm the review. If it has not, the customer can obtain the machine
 ID from the POS activation window after installation; issue the license for the
-customer to import. Development builds use the test-key review instead of the
+customer to import. Development builds use the development-key review instead of the
 customer-license choice. A customer's `.lic` file is not included in the setup.
 
 The same production key pair normally serves all customers; each customer
@@ -187,7 +204,7 @@ requirements and complete the applicable reviews before starting a build.
 | Button | Result |
 |---|---|
 | **Build executable only** | In Production Mode, builds the production executable package. |
-| **Build development-only executable** | In development mode, builds an executable using the test-key review. Do not distribute it to customers. |
+| **Build development-only executable** | In development mode, builds an executable using the development-key review. Do not distribute it to customers. |
 | **Build installer** | In Production Mode, builds the executable first, then packages it and the starter inputs into a versioned setup installer. The installer step is skipped if the executable build fails. |
 
 **Build installer** is unavailable in development mode. An executable-only
@@ -204,7 +221,7 @@ current build result and output message to identify the new artifact.
 | `Production/dist/SelvamPOS/SelvamPOS.exe` | Executable in the application package. Keep the accompanying `_internal/` directory with it. |
 | `Production/release/SelvamPOS-Setup-<APP_VERSION>.exe` | Versioned customer installer produced by **Build installer**. |
 | `Production/build/` | PyInstaller work files, cache and installer staging. |
-| `Deployment/generated/` | Generated executable and installer version metadata. |
+| `Deployment/version_info/` | Generated executable and installer version metadata. |
 
 The executable package contains the application, Python dependencies, UI and
 assets. The installer also stages the starter database, runtime data and user

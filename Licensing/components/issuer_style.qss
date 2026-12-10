@@ -30,7 +30,7 @@ QLabel#appTitle {
 
 QLabel#appSubtitle {
     font-size: 15px;
-    color: #475569;
+    color: #000000;
 }
 
 QLabel#pageTitle {
@@ -41,7 +41,7 @@ QLabel#pageTitle {
 
 QLabel#helperText {
     font-size: 15px;
-    color: #64748b;
+    color: #000000;
 }
 
 QLabel#fieldLabel {
@@ -50,13 +50,25 @@ QLabel#fieldLabel {
     color: #334155;
 }
 
-QLabel#statusBanner {
+QLabel#statusBanner, QLabel#keyProfileStatus {
     background-color: #f1f5f9;
     border: 1px solid #cbd5e1;
     border-radius: 6px;
     padding: 10px 14px;
     font-size: 13px;
     font-weight: 500;
+    color: #1e293b;
+}
+
+QLabel#keyProfileStatus[keyState="exists"] {
+    background-color: #ecfdf5;
+    border: 1px solid #86caa0;
+    color: #1e293b;
+}
+
+QLabel#keyProfileStatus[keyState="missing"] {
+    background-color: #fff7ed;
+    border: 1px solid #fdba74;
     color: #1e293b;
 }
 
@@ -195,9 +207,9 @@ QPushButton#supportAction:hover { background-color: #e9d2bc; }
 QPushButton#supportAction:pressed { background-color: #ddbea2; }
 
 QPushButton#issueAction {
-    background-color: #80502f;
+    background-color: #9c6d4f;
     color: #ffffff;
-    border: 1px solid #80502f;
+    border: 1px solid #9c6d4f;
     border-radius: 7px;
     padding: 8px 15px;
     font-size: 14px;
@@ -206,12 +218,25 @@ QPushButton#issueAction {
 }
 
 QPushButton#issueAction:hover {
-    background-color: #99613a;
+    background-color: #ad7c5b;
 }
 
 QPushButton#issueAction:pressed {
-    background-color: #633a22;
+    background-color: #80502f;
 }
+
+QPushButton#clearButton {
+    background-color: #4b925b;
+    color:  #ffffff;
+    border: 1px solid #20582c;
+    border-radius: 7px;
+    padding: 8px 15px;
+    font-size: 14px;
+    font-weight: 600;
+    min-height: 24px;
+}
+QPushButton#clearButton:hover { background-color: #2c713b; }
+QPushButton#clearButton:pressed { background-color: #163f20; }
 
 QPushButton#issueAction:disabled, QPushButton#secondaryButton:disabled, QPushButton#supportAction:disabled {
     background-color: #e5e7eb;
@@ -243,7 +268,7 @@ QMessageBox, QInputDialog {
 }
 
 QMessageBox QPushButton, QInputDialog QPushButton {
-    background-color: #80502f;
+    background-color: #9c6d4f;
     color: #ffffff;
     border: none;
     border-radius: 8px;
@@ -253,5 +278,5 @@ QMessageBox QPushButton, QInputDialog QPushButton {
 }
 
 QMessageBox QPushButton:hover, QInputDialog QPushButton:hover {
-    background-color: #99613a;
+    background-color: #ad7c5b;
 }

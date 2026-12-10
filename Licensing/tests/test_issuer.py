@@ -27,7 +27,7 @@ class IssuerTests(unittest.TestCase):
 
     def issue(self, **overrides):
         kwargs = dict(customer='Test Shop', machine_id=MACHINE_ID, license_type='TRIAL',
-                      expires_at='2026-12-30T00:00:00Z', key_id='test-key',
+                      expires_at='2026-12-30T00:00:00Z',
                       license_id='test-license', now=NOW)
         kwargs.update(overrides)
         return issuer.issue(self.db, self.private, PASSWORD, **kwargs)
@@ -36,7 +36,7 @@ class IssuerTests(unittest.TestCase):
         license_id = self.issue()
         path = self.root / 'test.lic'
         issuer.export_license(self.db, license_id, path)
-        keys = {'test-key': self.public.read_bytes()}
+        keys = {issuer.key_id_for_public_key(self.public.read_bytes()): self.public.read_bytes()}
         fake_machine = lambda **_: MachineIdResult(Status.OK, MACHINE_ID)
         self.assertEqual(validate_license_file(path, keys, now=NOW, machine_id_factory=fake_machine).status,
                          ValidationStatus.VALID)
@@ -45,6 +45,29 @@ class IssuerTests(unittest.TestCase):
         path.write_text(json.dumps(doc), encoding='utf-8')
         self.assertEqual(validate_license_file(path, keys, now=NOW, machine_id_factory=fake_machine).status,
                          ValidationStatus.INVALID_SIGNATURE)
+
+    def test_signature_date_check_is_independent_of_local_machine(self):
+        self.issue()
+        path = self.root / 'check.lic'
+        issuer.export_license(self.db, 'test-license', path)
+        result, machine = issuer.check_signature_and_dates(path, self.public.read_bytes(), now=NOW)
+        self.assertEqual(result.status, ValidationStatus.VALID)
+        self.assertEqual(machine, MACHINE_ID)
+        expired, machine = issuer.check_signature_and_dates(
+            path, self.public.read_bytes(), now=datetime(2027, 1, 1, tzinfo=timezone.utc))
+        self.assertEqual(expired.status, ValidationStatus.EXPIRED)
+        self.assertIsNone(machine)
+        future, _ = issuer.check_signature_and_dates(
+            path, self.public.read_bytes(), now=datetime(2026, 1, 1, tzinfo=timezone.utc))
+        self.assertEqual(future.status, ValidationStatus.NOT_YET_VALID)
+        wrong, _ = issuer.check_signature_and_dates(path, b'x' * 32, now=NOW)
+        self.assertEqual(wrong.status, ValidationStatus.UNKNOWN_KEY)
+        document = json.loads(path.read_bytes())
+        document['machine_id'] = 'SPOS1-UUID-' + 'B' * 64
+        path.write_text(json.dumps(document), encoding='utf-8')
+        tampered, machine = issuer.check_signature_and_dates(path, self.public.read_bytes(), now=NOW)
+        self.assertEqual(tampered.status, ValidationStatus.INVALID_SIGNATURE)
+        self.assertIsNone(machine)
 
     def test_demo_works_with_existing_registry_and_can_be_reexported(self):
         self.issue()
@@ -57,9 +80,12 @@ class IssuerTests(unittest.TestCase):
         self.assertEqual(document['license_type'], 'DEMO')
         def fail_if_queried(**_):
             self.fail('Demo validation must not query the machine')
-        result = validate_license_file(path, {'test-key': self.public.read_bytes()}, now=NOW,
+        result = validate_license_file(path, {issuer.key_id_for_public_key(self.public.read_bytes()): self.public.read_bytes()}, now=NOW,
                                        machine_id_factory=fail_if_queried)
         self.assertEqual(result.status, ValidationStatus.VALID)
+        checked, machine = issuer.check_signature_and_dates(path, self.public.read_bytes(), now=NOW)
+        self.assertEqual(checked.status, ValidationStatus.VALID)
+        self.assertIsNone(machine)
         with self.assertRaises(ValueError):
             self.issue(license_id='bad-demo', license_type='DEMO', machine_id=MACHINE_ID)
 
@@ -67,7 +93,7 @@ class IssuerTests(unittest.TestCase):
         with patch.object(issuer, 'ISSUED_LICENSES', self.root), \
              patch('issuer.getpass.getpass', return_value=PASSWORD):
             self.assertEqual(issuer.main(['issue', '--registry', str(self.db), '--private', str(self.private),
-                                          '--key-id', 'test-key', '--type', 'DEMO', '--customer', 'Demo',
+                                          '--type', 'DEMO', '--customer', 'Demo',
                                           '--expires-at', '2099-12-31T00:00:00Z']), 0)
         document = json.loads(next(self.root.glob('*.lic')).read_text(encoding='utf-8'))
         self.assertIsNone(document['machine_id'])
@@ -89,10 +115,10 @@ class IssuerTests(unittest.TestCase):
                 self.issue(**kwargs)
         with self.assertRaises((ValueError, TypeError)):
             issuer.issue(self.db, self.private, 'wrong-password', customer='Test', machine_id=MACHINE_ID,
-                         license_type='PERPETUAL', expires_at=None, key_id='test', now=NOW)
+                         license_type='PERPETUAL', expires_at=None, now=NOW)
         with self.assertRaises(FileNotFoundError):
             issuer.issue(self.db, self.root / 'absent.pem', PASSWORD, customer='Test', machine_id=MACHINE_ID,
-                         license_type='PERPETUAL', expires_at=None, key_id='test', now=NOW)
+                         license_type='PERPETUAL', expires_at=None, now=NOW)
 
     def test_export_never_overwrites_and_can_be_recovered(self):
         self.issue()
@@ -125,7 +151,7 @@ class IssuerTests(unittest.TestCase):
     def test_default_customer_output_is_safe_and_issued(self):
         with patch.object(issuer, 'ISSUED_LICENSES', self.root), patch('issuer.getpass.getpass', return_value=PASSWORD):
             args = ['issue', '--registry', str(self.db), '--private', str(self.private),
-                    '--key-id', 'test-key', '--type', 'PERPETUAL', '--customer', '../Test Shop',
+                    '--type', 'PERPETUAL', '--customer', '../Test Shop',
                     '--machine-id', MACHINE_ID, '--license-id', 'test/../id']
             self.assertEqual(issuer.main(args), 0)
             path = next(self.root.glob('*.lic'))

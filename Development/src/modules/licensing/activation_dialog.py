@@ -57,8 +57,8 @@ class ActivationDialog(QDialog):
         content = QVBoxLayout(card)
         content.setContentsMargins(24, 22, 24, 22)
         content.setSpacing(12)
-        instruction = QLabel('For a machine-bound license, send your machine ID to SelvamPOS support. '
-                             'Import the license file you receive; demo licenses do not require a machine ID.')
+        instruction = QLabel('For a machine-bound license, send your machine ID to SelvamPOS support.\n'
+                             'Import the license file you receive.')
         instruction.setObjectName('activationInstruction')
         instruction.setWordWrap(True)
         content.addWidget(instruction)
@@ -77,7 +77,7 @@ class ActivationDialog(QDialog):
         content.addStretch()
         buttons = QHBoxLayout()
         buttons.setSpacing(10)
-        self.copy_button = QPushButton('Copy activation request')
+        self.copy_button = QPushButton('Copy Machine ID')
         self.import_button = QPushButton('Import license')
         self.cancel_button = QPushButton('Close')
         self.copy_button.setObjectName('activationSecondary')
