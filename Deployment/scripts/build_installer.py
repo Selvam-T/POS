@@ -155,7 +155,7 @@ def compile_installer(compiler, script, stage, database, output):
     subprocess.run(command, cwd=DEPLOYMENT, check=True)
 
 
-def build(iscc=None):
+def build(iscc=None, *, replace=True):
     if sys.platform != 'win32':
         raise ValueError('Build the Windows installer on Windows')
     compiler = find_compiler(iscc)
@@ -169,10 +169,17 @@ def build(iscc=None):
     release = PRODUCTION / 'release'
     release.mkdir(parents=True, exist_ok=True)
     target = release / artifact.name
-    temporary = target.with_suffix('.exe.tmp')
+    with tempfile.NamedTemporaryFile(dir=release, prefix='.installer-', suffix='.tmp', delete=False) as output:
+        temporary = Path(output.name)
     try:
         shutil.copy2(artifact, temporary)
-        temporary.replace(target)
+        if replace:
+            temporary.replace(target)
+        else:
+            try:
+                temporary.rename(target)
+            except FileExistsError as exc:
+                raise ValueError(f'An installer already exists at {target}. Confirm its replacement in the launcher.') from exc
     finally:
         temporary.unlink(missing_ok=True)
     print(f'Installer complete: {target}')
@@ -181,9 +188,10 @@ def build(iscc=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--iscc', type=Path, help='Full path to ISCC.exe (or set ISCC_EXE)')
+    parser.add_argument('--no-replace', action='store_true', help='Keep an existing installer at the target path')
     args = parser.parse_args(argv)
     try:
-        build(args.iscc)
+        build(args.iscc, replace=not args.no_replace)
     except (OSError, ValueError, SyntaxError, sqlite3.Error, subprocess.CalledProcessError) as exc:
         print(f'Installer build failed: {exc}', file=sys.stderr)
         return 1

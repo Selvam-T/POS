@@ -86,6 +86,8 @@ class IssuerWindow(QWidget):
         self.prepare_button = QPushButton('Prepare trusted key')
         self.issue_button = QPushButton('Issue license')
         self.verify_button = QPushButton('Check license')
+        for button in (self.key_button, self.prepare_button):
+            button.setProperty('keyProvisioning', True)
         self.navigation_group = QButtonGroup(self)
         for button in (self.key_button, self.prepare_button, self.issue_button, self.verify_button):
             button.setObjectName('navigationButton')

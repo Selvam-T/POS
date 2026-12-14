@@ -1,4 +1,4 @@
-"""Validation and safe filenames for future customer configuration archives."""
+"""Validation and safe filenames for customer configuration archives."""
 
 import re
 import unicodedata
@@ -13,8 +13,7 @@ def customer_id(value):
     return value.upper()
 
 
-def config_filename(company_name, timestamp, sequence=1):
-    """Construct a filename; the caller must still create it without overwriting."""
+def _timestamped_stem(company_name, timestamp, sequence):
     if not isinstance(timestamp, datetime) or timestamp.utcoffset() is None:
         raise ValueError('Archive timestamp must include a timezone')
     if type(sequence) is not int or sequence < 1:
@@ -29,4 +28,12 @@ def config_filename(company_name, timestamp, sequence=1):
         company += '_' + words[1][:2]
     stamp = timestamp.astimezone(timezone.utc).strftime('%Y%m%d_%H%M%S')
     suffix = '' if sequence == 1 else f'_{sequence}'
-    return f'{company}_{stamp}{suffix}_config.py'
+    return f'{company}_{stamp}{suffix}'
+
+
+def config_filename(company_name, timestamp, sequence=1):
+    return _timestamped_stem(company_name, timestamp, sequence) + '_config.py'
+
+
+def build_filename(company_name, timestamp, sequence=1):
+    return _timestamped_stem(company_name, timestamp, sequence) + '_build.json'

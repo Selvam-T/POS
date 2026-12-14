@@ -10,9 +10,9 @@ from . import review_inputs
 
 class LauncherReview:
     def _licensing_section(self, parent):
-        section = self._section(parent, '3. Licensing — Review required')
+        section = self._section(parent, '4. Licensing — Review required')
         self.license_heading = section.itemAt(0).widget()
-        self._set_heading_status(self.license_heading, '3. Licensing', 'Review required', False)
+        self._set_heading_status(self.license_heading, '4. Licensing', 'Review required', False)
         key_title = QLabel('a. Trusted key review')
         key_title.setObjectName('subheading')
         section.addWidget(key_title)
@@ -30,10 +30,11 @@ class LauncherReview:
         recheck.setObjectName('action')
         recheck.clicked.connect(lambda: self.refresh_review(force=True))
         section.addWidget(recheck, alignment=Qt.AlignLeft)
+        issuance_divider = self._add_subsection_divider(section)
         issuance_title = QLabel('b. License issuance status')
         issuance_title.setObjectName('subheading')
         section.addWidget(issuance_title)
-        self.issuance_widgets = [issuance_title]
+        self.issuance_widgets = [issuance_divider, issuance_title]
         self.license_choice = QButtonGroup(self)
         for choice_id, text, detail in (
             (1, 'License already issued', 'The customer has a license signed with this production key and can import it in the POS activation window.'),
@@ -45,8 +46,8 @@ class LauncherReview:
             self.issuance_widgets.append(option)
             description = QLabel(detail)
             description.setObjectName('helper')
+            description.setProperty('licenseDescription', True)
             description.setWordWrap(True)
-            description.setIndent(24)
             section.addWidget(description)
             self.issuance_widgets.append(description)
         self.license_confirm = QCheckBox('I have reviewed the trusted key and license status for this customer.')
@@ -54,7 +55,7 @@ class LauncherReview:
         section.addWidget(self.license_confirm)
         self.license_choice.buttonClicked.connect(self._license_status_changed)
         self.license_confirm.toggled.connect(self._review_headings)
-        self._add_stage_badge(section, 3)
+        self._add_stage_badge(section, 4)
 
     def _license_status_changed(self):
         self.license_confirm.setChecked(False)
@@ -63,23 +64,29 @@ class LauncherReview:
         self._review_headings()
 
     def _starter_section(self, parent):
-        section = self._section(parent, '4. Starter data — Review required')
+        section = self._section(parent, '5. Starter data — Review required')
         self.starter_heading = section.itemAt(0).widget()
-        self._set_heading_status(self.starter_heading, '4. Starter data', 'Review required', False)
+        self._set_heading_status(self.starter_heading, '5. Starter data', 'Review required', False)
         self.database_result = QLabel()
         self.database_result.setObjectName('keyStatus')
         self.database_result.setWordWrap(True)
         section.addWidget(self.database_result)
+        refresh = QPushButton('Recheck database integrity')
+        refresh.setObjectName('action')
+        refresh.setToolTip('Recheck the selected starter database after making changes.')
+        refresh.clicked.connect(self.recheck_database)
+        section.addWidget(refresh, alignment=Qt.AlignLeft)
+        self._add_subsection_divider(section)
         db_button = QPushButton('Open database folder')
         db_button.setObjectName('utility')
         db_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._root / 'Development/db'))))
         section.addWidget(db_button, alignment=Qt.AlignLeft)
         self.database_confirm = QCheckBox('I have reviewed the selected starter database for this customer.')
         section.addWidget(self.database_confirm)
+        self._add_subsection_divider(section)
         runtime_note = QLabel('Review the files in Development/runtime_data for this customer. Automatic checks cannot determine who owns the data.')
         runtime_note.setObjectName('helper')
         runtime_note.setWordWrap(True)
-        runtime_note.setContentsMargins(0, 12, 0, 0)
         section.addWidget(runtime_note)
         runtime_button = QPushButton('Open runtime data folder')
         runtime_button.setObjectName('utility')
@@ -87,25 +94,16 @@ class LauncherReview:
         section.addWidget(runtime_button, alignment=Qt.AlignLeft)
         self.runtime_confirm = QCheckBox('I have reviewed the starter runtime data for this customer.')
         section.addWidget(self.runtime_confirm)
-        recheck_note = QLabel('Recheck the selected starter database after making changes.')
-        recheck_note.setObjectName('helper')
-        recheck_note.setWordWrap(True)
-        recheck_note.setContentsMargins(0, 12, 0, 0)
-        section.addWidget(recheck_note)
-        refresh = QPushButton('Recheck database integrity')
-        refresh.setObjectName('action')
-        refresh.clicked.connect(self.recheck_database)
-        section.addWidget(refresh, alignment=Qt.AlignLeft)
         for widget in (self.database_confirm, self.runtime_confirm):
             widget.toggled.connect(self._review_headings)
-        for name in ('COMPANY_NAME', 'DATABASE_FILENAME'):
+        for name in ('CUSTOMER_ID', 'COMPANY_NAME', 'DATABASE_FILENAME'):
             self.form_fields[name].textChanged.connect(self._review_form_changed)
         self.form_fields['PRODUCTION_MODE'].currentIndexChanged.connect(self._review_form_changed)
-        self._add_stage_badge(section, 4)
+        self._add_stage_badge(section, 5)
 
     def _review_form_changed(self):
         sender = self.sender()
-        if sender in (self.form_fields['COMPANY_NAME'], self.form_fields['PRODUCTION_MODE']):
+        if sender in (self.customer_id_field, self.form_fields['COMPANY_NAME'], self.form_fields['PRODUCTION_MODE']):
             self.license_confirm.setChecked(False)
             self.runtime_confirm.setChecked(False)
             self.license_choice.setExclusive(False)
@@ -118,6 +116,7 @@ class LauncherReview:
 
     def _review_headings(self):
         config_current = (getattr(self, '_config_current', False)
+                          and self.customer_id_field.text().strip() == self.loaded_values.get('CUSTOMER_ID')
                           and self.form_fields['COMPANY_NAME'].text().strip() == self.loaded_values.get('COMPANY_NAME')
                           and self.form_fields['DATABASE_FILENAME'].text().strip() == self.loaded_values.get('DATABASE_FILENAME')
                           and self.form_fields['PRODUCTION_MODE'].currentData() == self.loaded_values.get('PRODUCTION_MODE'))
@@ -126,8 +125,8 @@ class LauncherReview:
                          and self.license_confirm.isChecked())
         starter_ready = (config_current and getattr(self, '_db_ok', False) and getattr(self, '_runtime_ok', False)
                          and self.database_confirm.isChecked() and self.runtime_confirm.isChecked())
-        self._set_heading_status(self.license_heading, '3. Licensing', 'Reviewed' if license_ready else 'Review required', license_ready)
-        self._set_heading_status(self.starter_heading, '4. Starter data', 'Reviewed' if starter_ready else 'Review required', starter_ready)
+        self._set_heading_status(self.license_heading, '4. Licensing', 'Reviewed' if license_ready else 'Review required', license_ready)
+        self._set_heading_status(self.starter_heading, '5. Starter data', 'Reviewed' if starter_ready else 'Review required', starter_ready)
         self._license_ready = license_ready
         self._starter_ready = starter_ready
         if hasattr(self, 'build_button'):
@@ -158,8 +157,7 @@ class LauncherReview:
         except OSError:
             self._config_current = False
         if not self._config_current:
-            self._config_reviewed = False
-            self.archive_check_result.clear()
+            self._clear_settings_reviews()
         self._update_config_status()
         try:
             production = self.form_fields['PRODUCTION_MODE'].currentData() is True

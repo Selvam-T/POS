@@ -7,7 +7,8 @@ import sys
 # Build and client configuration: review before creating a customer installer
 # -----------------------------------------------------------------------------
 # Release metadata and customer identity. APP_VERSION uses major.minor.patch.
-APP_VERSION = '1.0.1'
+APP_VERSION = '1.0.2'
+CUSTOMER_ID = 'ANU001'
 DEVELOPER_NAME = 'SelvamPOS'
 COMPANY_NAME = 'ANUMANI TRADING PTE LTD'
 ADDRESS_LINE_1 = 'BLK 77 INDUS RD, #01-501'
@@ -24,7 +25,7 @@ CASH_DRAWER_OVERRIDE = None
 # None follows the mode; alternatives are 'off', 'same_screen' and 'second_screen'.
 CUSTOMER_DISPLAY_MODE_OVERRIDE = None
 VEG_KG_MANUAL_GRAMS_FALLBACK = True
-BARCODE_SCANNER_TRACE_ENABLED = True
+BARCODE_SCANNER_TRACE_ENABLED = False
 
 # Printer, drawer and customer-display settings; review against client hardware.
 PRINTER_IP = '192.168.0.10'

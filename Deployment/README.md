@@ -36,6 +36,7 @@ The files in `scripts/` are:
 | `archive_names.py` | Validates archive customer IDs and constructs safe configuration archive filenames. |
 | `config_archive.py` | Compares archived configurations and prepares companion metadata. |
 | `launcher_settings.py` | Builds the application settings form and handles its review and updates. |
+| `launcher_version.py` | Provides the Windows release selector and target preview. |
 | `launcher_review.py` | Handles the licensing and starter-data review sections. |
 | `launcher_build.py` | Handles environment checks, build actions and progress output. |
 | `review_inputs.py` | Checks trusted keys and starter data for the review sections. |
@@ -112,34 +113,25 @@ and assets needed for the build.
 - Inno Setup is needed for an installer. The executable-only action does not
   require the Inno Setup check to pass.
 
-## 2. Application and client settings
+## 2. Build and client settings
 
-The fields load shared settings from `Development/src/config.py`; review them
-for the intended customer before every build:
+The fields load shared settings from `Development/src/config.py`. Start with
+**Production Mode** and review the settings for the intended customer.
+In Development mode, the Customer ID and app version inputs are disabled.
+Development builds use that version for executable metadata and skip
+customer release history and archive recording.
 
-- **Application:** `APP_VERSION`, developer and company names, address, starter
-  database filename, login logo and Production Mode. The version uses
-  `major.minor.patch` and determines the versioned installer filename.
-- **Printer, cash drawer and customer display:** overrides and device settings.
-  `Automatic` follows Production Mode. An override of `True` enables the printer
-  or drawer; `False` disables it. Device settings remain editable for review.
-- **Diagnostics and weighing:** barcode scanner trace and manual-weight fallback.
-- **Static PAYNOW QR for Customer Display:** enable a static image and select its
-  filename. The filename control is hidden when static QR is disabled. Name the
-  image for the customer and verify its payment recipient before release.
-- **Dynamic PAYNOW QR generation:** review the intended customer's PayNow details.
-  Keep them correct even with static QR enabled: the application falls back to a
-  generated QR if the static image cannot be loaded.
+Review the version, developer and company names, address, starter database
+filename and login logo.
 
-**Customer ID** identifies the customer for configuration archives; it is not
-written to `config.py` or the POS application. Enter the same ID for each
-production installer, even if the customer's name changes. It accepts 1–32
-letters or digits, with hyphens and underscores after the first character, and
-is normalized to uppercase. The entry lasts for the open launcher session.
-**Check saved configuration against archive** compares the saved `config.py`,
-not unapplied form edits, with that customer's latest archive. See the
-[archive guide](../Development/client_configs/README.md) for the files created
-after an installer build.
+**Customer ID** is loaded from `CUSTOMER_ID` in `config.py`. Enter it if the
+field is blank and check the review boxes in Sections 2 and 3 to save it. It accepts 1–32
+letters or digits, with hyphens and underscores after the first character.
+The launcher matches the ID case-insensitively and looks up Windows build
+history automatically. Keep the same ID if the company name changes.
+Changing a saved ID prompts for confirmation. A successful installer build
+uses the selected ID to create or reuse an archive automatically. See the
+[archive guide](../Development/client_configs/README.md).
 
 Use **Browse** to select the starter database from `Development/db/` or an image.
 An image selected outside `Development/src/assets/images/` is copied into that
@@ -147,14 +139,66 @@ folder immediately. Login images must be readable; no fixed dimensions are
 required. Changing the database filename for an existing customer can cause the
 application to use a different database.
 
-Click **Review and apply settings** and confirm after reviewing the fields. The
-launcher validates the values and applies changes to `config.py`; when values are
-unchanged, the same button records your confirmation. A subsequent edit requires
-another review. If `config.py` changes outside the launcher, close and reopen the
-window before reviewing. For details of the application settings, see
-[config.md](../Development/src/module_docs/config.md).
+### Windows version and build history
 
-## 3. Licensing
+Use **Version change** to rebuild the current version or select one bump.
+Choose **Major release** for an incompatible change, **Minor update** for a
+compatible feature, or **Patch update** for a compatible fix. From `1.0.1`,
+these choices produce `2.0.0`, `1.1.0`, and `1.0.2`, respectively. The
+preview shows the recorded and target versions together. If older history
+contains a downgrade, choices start from the highest recorded Windows version.
+
+Checking the review boxes in Sections 2 and 3 saves the combined `APP_VERSION`. This value
+drives the executable version and the installer version and filename. A
+production installer with a different version from the customer's last
+recorded Windows build requires a **Version-change reason**. This applies
+even if `config.py` already contained the target version when the launcher
+opened. For a first recorded build or a same-version rebuild, you can enter
+an optional **Build note**. Both kinds of notes are stored in local build
+history. The launcher checks the selected target against the customer’s current
+Windows history before starting the installer build. To roll back application behavior, ship the
+restored behavior under a higher version and describe the rollback in the
+reason. Replacing an installer at an existing path requires confirmation.
+
+#### Baseline build
+
+A baseline build is the first production installer the launcher successfully
+records for a Customer ID in this checkout. Until that record exists,
+**Version change** offers only **Use saved version**. Entering the Customer ID
+or having an installer file in `Production/release` does not establish a
+baseline by itself.
+
+1. Turn on **Production Mode**, enter the Customer ID, and confirm the saved
+   `APP_VERSION` is the version you want to use as the baseline.
+2. Check the review boxes in Sections 2 and 3 and complete the licensing and
+   starter-data reviews. You can enter an optional **Build note**.
+3. Click **Build installer** in Section 6 and confirm that the launcher reports
+   a new `<customer-label>_<UTC timestamp>_build.json` in `Development/client_configs`.
+
+After recording a baseline of `1.0.1`, the same Customer ID offers **Rebuild**
+(`1.0.1`), **Patch update** (`1.0.2`), **Minor update** (`1.1.0`), and
+**Major release** (`2.0.0`).
+
+## 3. Devices, diagnostics and payments
+
+- **Printer, cash drawer and customer display** settings support overrides.
+  `Automatic` follows Production Mode. Choose `True` to enable the printer
+  or cash drawer or `False` to disable it.
+- **Diagnostics** includes barcode scanner trace.
+- **Weigh Scale** includes manual-weight fallback.
+- **Static PAYNOW QR for Customer Display** lets you enable a static image and
+  select its filename. Verify the image's payment recipient before release.
+- **Dynamic PAYNOW QR generation** uses the intended customer's PayNow details.
+  The application falls back to these details if a static image cannot be loaded.
+
+Check the review box at the end of each settings section once you have
+reviewed that section. When both are checked, the launcher validates and
+saves the settings together in `config.py`. An edit clears the review for
+the section you edited. If `config.py` changes outside
+the launcher, close and reopen the window before reviewing. See
+[config.md](../Development/src/module_docs/config.md) for application settings.
+
+## 4. Licensing
 
 The trusted-key review shows the expected and found key IDs. Production Mode
 expects the **production** public key; development mode expects the **development**
@@ -178,7 +222,7 @@ receives a separate signed license. Keep the private key and registry on the
 developer side. See [licensing.md](../Development/src/module_docs/licensing.md)
 and the [Licensing guide](../Licensing/README.md).
 
-## 4. Starter data
+## 5. Starter data
 
 The launcher checks the selected SQLite starter database and shows whether the
 runtime-data folder exists. Use **Open database folder** and **Open runtime data
@@ -186,7 +230,7 @@ folder** to inspect their contents for the intended customer, then tick the two
 review confirmations. An integrity check cannot establish whether the data
 belongs to the right customer.
 
-Use **Recheck database integrity** after changing the database. Relevant input
+Use **Recheck database integrity** below the database result after changing the database. Relevant input
 changes clear the affected confirmations and require another review.
 
 The installer takes a checked SQLite snapshot of the selected database, including
@@ -195,7 +239,7 @@ committed WAL transactions, and stages the starter runtime files and
 on upgrade; verify the upgrade workflow on Windows before distribution. There are
 no automatic database schema migrations.
 
-## 5. Review and build
+## 6. Review and build
 
 The output box shows progress, errors and paths. Resolve the displayed
 requirements and complete the applicable reviews before starting a build.
@@ -210,9 +254,13 @@ requirements and complete the applicable reviews before starting a build.
 build does not require the Inno Setup check or starter-data confirmations.
 Installer builds require the environment, application settings, licensing and
 starter-data reviews. The section reports success or failure, and a successful
-build displays its output path and archive result. Archive errors are reported
-separately from installer success. Old outputs can remain after a failure; use the
-current build result and output message to identify the new artifact.
+build displays its output path and archive result. If recording the archive or
+history fails after installer success, use **Retry saving build history** in
+the same launcher session after correcting the error. The retry uses the
+original build's version, settings and note. Old outputs can remain after a
+failed build, so use the current build result and output message to identify
+the new artifact. Use the launcher for recorded releases. The command-line
+batch files package artifacts without writing customer archives or history.
 
 ## Build outputs
 

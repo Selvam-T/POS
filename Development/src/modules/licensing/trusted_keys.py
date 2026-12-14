@@ -9,7 +9,7 @@ class TrustedKeyConfigurationError(ValueError):
 
 # Choose, verify and apply a key profile in the Licensing issuer.
 # The POS uses this public key; production builds check the production key file.
-_PUBLIC_KEYS_HEX = {'ed25519-b5c5c9ce164ee41deca0d8afa09ec3b7': 'ce6b3e7d0397ed983ed9806f371d9ece4ab0da3ac1643fb92eb615a1eae23d52'}
+_PUBLIC_KEYS_HEX = {'ed25519-d32206bfc2cd1a62719314622ba49d79': '6b12f59550a741d3991a68957fd340fd7fc269d0df7938bf55049b37dc51a233'}
 
 
 def trusted_public_keys():

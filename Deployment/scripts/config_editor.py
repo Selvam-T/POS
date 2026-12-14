@@ -9,8 +9,15 @@ from pathlib import Path
 
 from PyQt5.QtGui import QImageReader
 
+if __package__:
+    from .archive_names import customer_id
+    from .generate_version_info import parse_version
+else:
+    from archive_names import customer_id
+    from generate_version_info import parse_version
+
 FIELDS = {
-    'APP_VERSION': 'str', 'DEVELOPER_NAME': 'str', 'COMPANY_NAME': 'str',
+    'APP_VERSION': 'str', 'CUSTOMER_ID': 'str', 'DEVELOPER_NAME': 'str', 'COMPANY_NAME': 'str',
     'ADDRESS_LINE_1': 'str', 'ADDRESS_LINE_2': 'str', 'DATABASE_FILENAME': 'str',
     'LOGIN_LOGO_FILENAME': 'str', 'PRODUCTION_MODE': 'bool', 'PRINTER_OVERRIDE': 'optional_bool',
     'CASH_DRAWER_OVERRIDE': 'optional_bool', 'CUSTOMER_DISPLAY_MODE_OVERRIDE': 'display',
@@ -42,7 +49,11 @@ def read_config(path):
         except (ValueError, TypeError) as exc:
             raise ValueError(f'{matches[0]} must be a literal value') from exc
         nodes[matches[0]] = node.value
-    missing = FIELDS.keys() - nodes.keys()
+    # Existing customer configurations may predate the saved ID.
+    values.setdefault('CUSTOMER_ID', '')
+    if not isinstance(values['CUSTOMER_ID'], str):
+        raise ValueError('CUSTOMER_ID must be a literal string')
+    missing = FIELDS.keys() - values.keys()
     if missing:
         raise ValueError('Missing settings: ' + ', '.join(sorted(missing)))
     return data, nodes, values
@@ -79,9 +90,9 @@ def validate(values, root):
                  'country_code', 'currency', 'paynow_proxy_value', 'mcc'):
         if not values[name].strip():
             raise ValueError(f'{name} is required')
-    match = re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', values['APP_VERSION'])
-    if not match or any(int(part) > 65535 for part in match.groups()):
-        raise ValueError('APP_VERSION must be major.minor.patch with components from 0 to 65535')
+    parse_version(values['APP_VERSION'])
+    if values['PRODUCTION_MODE'] and values['CUSTOMER_ID']:
+        customer_id(values['CUSTOMER_ID'])
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*\.db', values['DATABASE_FILENAME']):
         raise ValueError('DATABASE_FILENAME must be a simple .db filename')
     if not (Path(root) / 'Development/db' / values['DATABASE_FILENAME']).is_file():
@@ -130,6 +141,11 @@ def apply_config(path, expected, values):
     updated = original
     for start, end, replacement in sorted(offsets, reverse=True):
         updated = updated[:start] + replacement + updated[end:]
+    if 'CUSTOMER_ID' not in nodes and values.get('CUSTOMER_ID'):
+        newline = b'\r\n' if b'\r\n' in original else b'\n'
+        if not updated.endswith(b'\n'):
+            updated += newline
+        updated += f'CUSTOMER_ID = {values["CUSTOMER_ID"]!r}'.encode('utf-8') + newline
     ast.parse(updated)
     if updated == original:
         return original

@@ -40,7 +40,7 @@ class BuildLauncher(LauncherSettings, LauncherReview, LauncherBuild, QWidget):
         content = QWidget()
         content.setObjectName('scrollContent')
         content_layout = QVBoxLayout(content)
-        content_layout.setSpacing(18)
+        content_layout.setSpacing(22)
         scroll.setWidget(content)
         layout.addWidget(scroll)
 
@@ -80,9 +80,10 @@ class BuildLauncher(LauncherSettings, LauncherReview, LauncherBuild, QWidget):
         self._configuration_section(content_layout)
         self._licensing_section(content_layout)
         self._starter_section(content_layout)
-        section = self._section(content_layout, '5. Review and build executable')
+        section = self._section(content_layout, '6. Review and build')
         self.build_heading = section.itemAt(0).widget()
         self.build_guidance = QLabel('Complete the relevant checks and reviews before building.')
+        self.build_guidance.setObjectName('buildGuidance')
         self.build_guidance.setWordWrap(True)
         section.addWidget(self.build_guidance)
         self.build_output = QTextEdit()
@@ -96,15 +97,29 @@ class BuildLauncher(LauncherSettings, LauncherReview, LauncherBuild, QWidget):
         self.exe_button.clicked.connect(lambda: self.start_build('exe'))
         build_actions.addWidget(self.exe_button)
         build_actions.addStretch()
-        section.addLayout(build_actions)
-        self._add_stage_badge(section, 5)
         self.build_button = QPushButton('Build installer')
         self.build_button.setObjectName('buildPrimary')
         self.build_button.setEnabled(False)
         self.build_button.clicked.connect(lambda: self.start_build('complete'))
+        build_actions.addWidget(self.build_button)
+        section.addLayout(build_actions)
+        self.record_actions = QWidget()
+        recovery = QHBoxLayout(self.record_actions)
+        recovery.setContentsMargins(0, 0, 0, 0)
+        self.retry_record_button = QPushButton('Retry saving build history')
+        self.retry_record_button.setObjectName('action')
+        self.retry_record_button.clicked.connect(self._save_build_record)
+        recovery.addWidget(self.retry_record_button)
+        discard_record = QPushButton('Discard pending record')
+        discard_record.setObjectName('utility')
+        discard_record.clicked.connect(self._discard_build_record)
+        recovery.addWidget(discard_record)
+        recovery.addStretch()
+        section.addWidget(self.record_actions)
+        self.record_actions.hide()
+        self._add_stage_badge(section, 6)
         bottom = QHBoxLayout()
         bottom.addStretch()
-        bottom.addWidget(self.build_button)
         close_button = QPushButton('Close')
         close_button.setObjectName('closeButton')
         close_button.clicked.connect(self.close)
@@ -124,13 +139,14 @@ class BuildLauncher(LauncherSettings, LauncherReview, LauncherBuild, QWidget):
         self.build_process.errorOccurred.connect(self._build_error)
         self._build_stages = []
         self._building = False
+        self._pending_record = None
         self._environment_checks = []
         for field in self.form_fields.values():
             if isinstance(field, QComboBox):
                 field.currentIndexChanged.connect(self._settings_changed)
             else:
                 field.textChanged.connect(self._settings_changed)
-        self.customer_id_field.textChanged.connect(self._update_build_actions)
+        self.customer_id_field.textChanged.connect(self._refresh_release_history)
         self.refresh_checks()
         self._review_signature = None
         self.refresh_review()
@@ -145,12 +161,21 @@ class BuildLauncher(LauncherSettings, LauncherReview, LauncherBuild, QWidget):
         frame = QFrame()
         frame.setObjectName('section')
         layout = QVBoxLayout(frame)
-        layout.setContentsMargins(20, 16, 20, 16)
+        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setSpacing(12)
         heading = QLabel(title)
         heading.setObjectName('heading')
         layout.addWidget(heading)
         parent.addWidget(frame)
         return layout
+
+    @staticmethod
+    def _add_subsection_divider(layout):
+        divider = QFrame()
+        divider.setFrameShape(QFrame.HLine)
+        divider.setObjectName('subsectionDivider')
+        layout.addWidget(divider)
+        return divider
 
     def _set_heading_status(self, label, title, status, ready):
         color = '#15803d' if ready else '#c25a00'
@@ -164,7 +189,7 @@ class BuildLauncher(LauncherSettings, LauncherReview, LauncherBuild, QWidget):
         badge.setAlignment(Qt.AlignCenter)
         layout.addWidget(badge, alignment=Qt.AlignHCenter)
         self.stage_badges[stage] = badge
-        state, detail = self._stage_states.get(stage, ('pending', 'Pending build' if stage == 5 else 'Review required'))
+        state, detail = self._stage_states.get(stage, ('pending', 'Pending build' if stage == 6 else 'Review required'))
         self._set_stage_badge(stage, state, detail)
 
     def _set_stage_badge(self, stage, state, detail):
@@ -174,11 +199,11 @@ class BuildLauncher(LauncherSettings, LauncherReview, LauncherBuild, QWidget):
             return
         text = {'completed': 'Completed', 'pending': 'Pending review',
                 'running': 'In progress', 'failed': 'Failed', 'attention': 'Needs attention'}[state]
-        if stage == 5 and state == 'pending':
+        if stage == 6 and state == 'pending':
             text = 'Pending build'
         if state == 'pending' and detail not in ('Review required', 'Pending build'):
             text += f' ({detail})'
-        if stage == 5 and state == 'completed':
+        if stage == 6 and state == 'completed':
             text += ' (last build)'
         badge.setText(f'Stage {stage} — {text}')
         badge.setProperty('badgeState', state)
@@ -193,6 +218,9 @@ class BuildLauncher(LauncherSettings, LauncherReview, LauncherBuild, QWidget):
             return
         if self.process.state() != QProcess.NotRunning:
             QMessageBox.warning(self, 'Installation running', 'Wait for dependency installation to finish before closing.')
+            event.ignore()
+            return
+        if self._pending_record is not None and not self._confirm_discard_record():
             event.ignore()
             return
         super().closeEvent(event)

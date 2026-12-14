@@ -124,6 +124,28 @@ class InstallerBuildTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             installer.find_compiler(self.root / 'missing-iscc.exe')
 
+    @unittest.skipUnless(sys.platform == 'win32', 'Tests exclusive Windows installer publishing')
+    def test_no_replace_keeps_an_installer_that_appeared_during_the_build(self):
+        stage = self.root / 'stage'
+        (stage / 'output').mkdir(parents=True)
+        artifact = stage / 'output/SelvamPOS-Setup-1.2.3.exe'
+        artifact.write_bytes(b'new installer')
+        production = self.root / 'Production'
+        target = production / 'release' / artifact.name
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b'existing installer')
+        with patch.object(installer, 'PRODUCTION', production), \
+             patch.object(installer, 'find_compiler'), \
+             patch.object(installer, 'prepare_inputs', return_value=(stage, '1.2.3', 'Starter.db')), \
+             patch.object(installer, 'compile_installer'), \
+             patch.object(installer, 'validate_package', return_value=('1.2.3', self.metadata)):
+            with self.assertRaisesRegex(ValueError, 'An installer already exists'):
+                installer.build(replace=False)
+            self.assertEqual(target.read_bytes(), b'existing installer')
+            installer.build()
+        self.assertEqual(target.read_bytes(), b'new installer')
+        self.assertEqual(list(target.parent.iterdir()), [target])
+
 
 if __name__ == '__main__':
     unittest.main()

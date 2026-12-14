@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import unittest
@@ -14,6 +15,7 @@ from PyQt5.QtWidgets import QApplication, QMessageBox
 from PyQt5.QtCore import QProcess
 import build_launcher
 from scripts import config_archive
+from scripts.launcher_version import VersionInput
 
 
 class BuildLauncherTests(unittest.TestCase):
@@ -21,32 +23,76 @@ class BuildLauncherTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
-    def test_customer_id_is_session_metadata_not_config_setting(self):
-        with patch.object(build_launcher.environment_check, 'check_environment', return_value=[]):
-            window = build_launcher.BuildLauncher()
-            self.addCleanup(window.close)
-            before = window._form_values()
-            window.customer_id_field.setText('anu001')
-            self.assertIn('ANU001', window.customer_id_message.text())
-            self.assertEqual(window._form_values(), before)
-            window.customer_id_field.setText('bad id')
-            self.assertIn('must be', window.customer_id_message.text())
+    @staticmethod
+    def build_context(window, **fields):
+        return {'app_version': window.loaded_values['APP_VERSION'], 'previous_app_version': None, **fields}
 
-    def test_archive_check_reports_first_archive_without_writing(self):
+    def test_release_choices_always_use_the_same_baseline(self):
+        version = VersionInput()
+        self.addCleanup(version.close)
+        version.set_context('1.0.1', '1.0.1', '1.0.1', 'TEST')
+        self.assertFalse(version.choice.isEditable())
+        self.assertEqual(version.choice.count(), 4)
+        for target in ('2.0.0', '1.0.2', '1.1.0', '1.0.1'):
+            version.choice.setCurrentIndex(version.choice.findData(target))
+            self.assertEqual(version.version(), target)
+            self.assertIn(target, version.refresh_preview())
+        self.assertEqual(version.choice.findData('3.0.0'), -1)
+
+    def test_release_choices_respect_bounds_and_first_build(self):
+        version = VersionInput()
+        self.addCleanup(version.close)
+        version.set_context('65535.0.1', None, None, 'TEST')
+        self.assertEqual(version.choice.count(), 1)
+        self.assertEqual(version.version(), '65535.0.1')
+        version.set_context('65535.0.1', '65535.0.1', '65535.0.1', 'TEST')
+        self.assertEqual(version.choice.count(), 3)
+        self.assertEqual(version.choice.findData('65536.0.0'), -1)
+
+    def test_legacy_config_saves_customer_id_and_confirms_changes(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             config = root / 'Development/src/config.py'
             config.parent.mkdir(parents=True)
-            shutil.copy2(build_launcher.ROOT / 'Development/src/config.py', config)
+            source = (build_launcher.ROOT / 'Development/src/config.py').read_bytes()
+            config.write_bytes(b''.join(line for line in source.splitlines(keepends=True)
+                                        if not line.startswith(b'CUSTOMER_ID =')))
+            original, _, values = build_launcher.config_editor.read_config(config)
+            build_launcher.config_editor.apply_config(config, original, dict(values, PRODUCTION_MODE=True))
             archive = root / 'Development/client_configs'
             archive.mkdir(parents=True)
             with patch.object(build_launcher, 'ROOT', root), \
-                 patch.object(build_launcher.environment_check, 'check_environment', return_value=[]):
+                 patch.object(build_launcher.environment_check, 'check_environment', return_value=[]), \
+                 patch.object(build_launcher.config_editor, 'validate', side_effect=lambda values, _: values), \
+                 patch.object(QMessageBox, 'warning', return_value=QMessageBox.Cancel) as warning:
                 window = build_launcher.BuildLauncher()
+                self.assertEqual(window.customer_id_field.text(), '')
+                self.assertIn('Enter Customer ID', window.customer_id_field.placeholderText())
                 window.customer_id_field.setText('ANU001')
-                window._check_archive()
-                self.assertIn('No previous archive', window.archive_check_result.text())
+                window.client_settings_confirm.setChecked(True)
+                window.device_settings_confirm.setChecked(True)
+                warning.assert_not_called()
+                window.close()
+                window = build_launcher.BuildLauncher()
+                self.assertEqual(window.customer_id_field.text(), 'ANU001')
+                saved = config.read_bytes()
+                window.customer_id_field.setText('ANU002')
+                window.client_settings_confirm.setChecked(True)
+                window.device_settings_confirm.setChecked(True)
+                self.assertEqual(window.customer_id_field.text(), 'ANU001')
+                self.assertEqual(config.read_bytes(), saved)
+                self.assertIn('new configuration archive', warning.call_args.args[2])
+                warning.return_value = QMessageBox.Ok
+                window.customer_id_field.setText('ANU002')
+                window.client_settings_confirm.setChecked(True)
+                self.assertEqual(build_launcher.config_editor.read_config(config)[2]['CUSTOMER_ID'], 'ANU002')
                 self.assertEqual(list(archive.iterdir()), [])
+                mode = window.form_fields['PRODUCTION_MODE']
+                mode.setCurrentIndex(mode.findData(False))
+                self.assertFalse(window.customer_id_field.isEnabled())
+                self.assertFalse(window.version_input.isEnabled())
+                self.assertTrue(window.build_note_field.isHidden())
+                self.assertEqual(window._form_values()['CUSTOMER_ID'], 'ANU002')
                 window.close()
 
     def test_results_and_disabled_build(self):
@@ -58,9 +104,13 @@ class BuildLauncherTests(unittest.TestCase):
             self.assertIn('Missing package', window.results.toPlainText())
             self.assertIn('Needs attention', window.environment_heading.text())
             self.assertFalse(window.build_button.isEnabled())
-            self.assertEqual(set(window.stage_badges), {1, 2, 3, 4, 5})
+            self.assertEqual(set(window.stage_badges), {1, 2, 3, 4, 5, 6})
             self.assertIn('Pending review', window.stage_badges[1].text())
-            self.assertIn('Pending build', window.stage_badges[5].text())
+            self.assertIn('Pending build', window.stage_badges[6].text())
+            self.assertIs(window.customer_id_field.parentWidget(), window.config_heading.parentWidget())
+            self.assertIs(window.form_fields['PRINTER_IP'].parentWidget(), window.device_settings_heading.parentWidget())
+            self.assertIs(window.client_settings_confirm.parentWidget(), window.config_heading.parentWidget())
+            self.assertIs(window.device_settings_confirm.parentWidget(), window.device_settings_heading.parentWidget())
 
     def test_missing_requirements_disables_install(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -116,7 +166,8 @@ class BuildLauncherTests(unittest.TestCase):
             config = root / 'Development/src/config.py'
             config.parent.mkdir(parents=True)
             shutil.copy2(original_root / 'Development/src/config.py', config)
-            _, _, values = build_launcher.config_editor.read_config(config)
+            original, _, values = build_launcher.config_editor.read_config(config)
+            build_launcher.config_editor.apply_config(config, original, dict(values, PRODUCTION_MODE=True))
             db = root / 'Development/db' / values['DATABASE_FILENAME']
             db.parent.mkdir(parents=True)
             db.touch()
@@ -126,20 +177,26 @@ class BuildLauncherTests(unittest.TestCase):
                 shutil.copy2(original_root / 'Development/src/assets/images' / name, images / name)
             with patch.object(build_launcher, 'ROOT', root), \
                  patch.object(build_launcher.environment_check, 'check_environment', return_value=[]), \
-                 patch.object(QMessageBox, 'warning') as warning, \
-                 patch.object(QMessageBox, 'information'), \
-                 patch.object(QMessageBox, 'question', return_value=QMessageBox.Yes):
+                 patch.object(QMessageBox, 'warning') as warning:
                 window = build_launcher.BuildLauncher()
                 before = config.read_bytes()
                 window.form_fields['PRINTER_PORT'].setText('0')
-                window.apply_settings()
+                window.client_settings_confirm.setChecked(True)
+                window.device_settings_confirm.setChecked(True)
                 self.assertEqual(config.read_bytes(), before)
                 warning.assert_called_once()
                 window.form_fields['PRINTER_PORT'].setText(str(values['PRINTER_PORT']))
                 window.form_fields['COMPANY_NAME'].setText('Edited company')
-                window.apply_settings()
+                target_version = window.version_input.version()
+                window.build_note_field.setText('Release note for the build history')
+                window.client_settings_confirm.setChecked(True)
+                self.assertEqual(config.read_bytes(), before)
+                window.device_settings_confirm.setChecked(True)
                 _, _, updated = build_launcher.config_editor.read_config(config)
                 self.assertEqual(updated['COMPANY_NAME'], 'Edited company')
+                self.assertEqual(updated['APP_VERSION'], target_version)
+                self.assertNotIn(b'Release note for the build history', config.read_bytes())
+                self.assertEqual(window.build_note_field.text(), 'Release note for the build history')
                 window.close()
 
     def test_review_confirmations_clear_for_changed_inputs(self):
@@ -167,12 +224,12 @@ class BuildLauncherTests(unittest.TestCase):
                 window.runtime_confirm.setChecked(True)
                 self.assertIn('Reviewed', window.license_heading.text())
                 self.assertIn('Reviewed', window.starter_heading.text())
-                self.assertIn('Completed', window.stage_badges[3].text())
                 self.assertIn('Completed', window.stage_badges[4].text())
+                self.assertIn('Completed', window.stage_badges[5].text())
                 (runtime / 'changed.txt').write_text('changed', encoding='utf-8')
                 window.refresh_review()
                 self.assertFalse(window.runtime_confirm.isChecked())
-                self.assertIn('Pending review', window.stage_badges[4].text())
+                self.assertIn('Pending review', window.stage_badges[5].text())
                 self.assertTrue(window.database_confirm.isChecked())
                 self.assertTrue(window.license_confirm.isChecked())
                 window.form_fields['DATABASE_FILENAME'].setText('different.db')
@@ -221,7 +278,8 @@ class BuildLauncherTests(unittest.TestCase):
                 window.loaded_values['PRODUCTION_MODE'] = True
                 with patch.object(window, 'refresh_checks'), patch.object(window, 'refresh_review'), \
                      patch.object(window, '_build_requirements', return_value=[]), \
-                     patch.object(config_archive, 'capture_build', return_value={}), \
+                     patch.object(window, '_confirm_installer_build', return_value=True), \
+                     patch.object(config_archive, 'capture_build', return_value=self.build_context(window)), \
                      patch.object(config_archive, 'verify_build_inputs'), \
                      patch.object(config_archive, 'record_success', return_value=(Path('archive.py'), Path('history.json'))), \
                      patch.object(QMessageBox, 'information') as message, \
@@ -229,36 +287,45 @@ class BuildLauncherTests(unittest.TestCase):
                     window.start_build(action)
                     while window._building:
                         window._build_finished(0, QProcess.NormalExit)
-                    scripts = [Path(call.args[1][-1]).name for call in start.call_args_list]
+                    scripts = [Path(call.args[1][2]).name for call in start.call_args_list]
                     self.assertEqual(scripts, expected)
                     self.assertIn('completed successfully', window.build_output.toPlainText())
                     self.assertIn('Success', window.build_heading.text())
-                    self.assertIn('Completed', window.stage_badges[5].text())
+                    self.assertIn('Completed', window.stage_badges[6].text())
                     self.assertIn('SelvamPOS-Setup-' if action == 'complete' else 'SelvamPOS.exe', message.call_args.args[2])
                 window.close()
 
-    def test_complete_build_stops_on_executable_failure(self):
-        with patch.object(build_launcher.environment_check, 'check_environment', return_value=[]):
-            window = build_launcher.BuildLauncher()
-            with patch.object(window, 'refresh_checks'), patch.object(window, 'refresh_review'), \
-                 patch.object(window, '_build_requirements', return_value=[]), \
-                 patch.object(config_archive, 'capture_build', return_value={}), \
-                 patch.object(window.build_process, 'start') as start:
-                window.start_build('complete')
-                window._build_finished(1, QProcess.NormalExit)
-                self.assertEqual(start.call_count, 1)
-                self.assertIn('failed', window.build_output.toPlainText())
-                self.assertIn('Failed', window.build_heading.text())
-                self.assertIn('Failed', window.stage_badges[5].text())
-                self.assertFalse(window._building)
-            window.close()
+    def test_failed_executable_or_installer_stage_creates_no_history(self):
+        for failed_stage in ('exe', 'installer'):
+            with self.subTest(stage=failed_stage), \
+                 patch.object(build_launcher.environment_check, 'check_environment', return_value=[]):
+                window = build_launcher.BuildLauncher()
+                with patch.object(window, 'refresh_checks'), patch.object(window, 'refresh_review'), \
+                     patch.object(window, '_build_requirements', return_value=[]), \
+                     patch.object(window, '_confirm_installer_build', return_value=True), \
+                     patch.object(config_archive, 'capture_build', return_value=self.build_context(window)), \
+                     patch.object(config_archive, 'verify_build_inputs'), \
+                     patch.object(config_archive, 'record_success') as record, \
+                     patch.object(window.build_process, 'start') as start:
+                    window.start_build('complete')
+                    if failed_stage == 'installer':
+                        window._build_finished(0, QProcess.NormalExit)
+                    window._build_finished(1, QProcess.NormalExit)
+                    self.assertEqual(start.call_count, 1 if failed_stage == 'exe' else 2)
+                    self.assertIn('failed', window.build_output.toPlainText())
+                    self.assertIn('Failed', window.build_heading.text())
+                    self.assertIn('Failed', window.stage_badges[6].text())
+                    self.assertFalse(window._building)
+                    record.assert_not_called()
+                window.close()
 
     def test_changed_settings_stop_installer_before_packaging(self):
         with patch.object(build_launcher.environment_check, 'check_environment', return_value=[]):
             window = build_launcher.BuildLauncher()
             with patch.object(window, 'refresh_checks'), patch.object(window, 'refresh_review'), \
                  patch.object(window, '_build_requirements', return_value=[]), \
-                 patch.object(config_archive, 'capture_build', return_value={}), \
+                 patch.object(window, '_confirm_installer_build', return_value=True), \
+                 patch.object(config_archive, 'capture_build', return_value=self.build_context(window)), \
                  patch.object(config_archive, 'verify_build_inputs', side_effect=ValueError('config.py changed')), \
                  patch.object(config_archive, 'record_success') as record, \
                  patch.object(window.build_process, 'start') as start:
@@ -269,23 +336,36 @@ class BuildLauncherTests(unittest.TestCase):
                 record.assert_not_called()
             window.close()
 
-    def test_archive_failure_is_reported_separately_from_installer_success(self):
+    def test_retry_saves_captured_reason_after_history_failure_without_rebuilding(self):
         with patch.object(build_launcher.environment_check, 'check_environment', return_value=[]):
             window = build_launcher.BuildLauncher()
+            context = self.build_context(window, version_change_reason='Original release reason')
+            window.build_note_field.setText('Original release reason')
             with patch.object(window, 'refresh_checks'), patch.object(window, 'refresh_review'), \
                  patch.object(window, '_build_requirements', return_value=[]), \
-                 patch.object(config_archive, 'capture_build', return_value={}), \
+                 patch.object(window, '_confirm_installer_build', return_value=True), \
+                 patch.object(config_archive, 'capture_build', return_value=context), \
                  patch.object(config_archive, 'verify_build_inputs'), \
-                 patch.object(config_archive, 'record_success', side_effect=OSError('disk full')), \
+                 patch.object(config_archive, 'record_success', side_effect=[
+                     OSError('disk full'), (Path('archive.py'), Path('history.json'))]) as record, \
                  patch.object(QMessageBox, 'warning') as warning, \
                  patch.object(QMessageBox, 'information') as information, \
-                 patch.object(window.build_process, 'start'):
+                 patch.object(window.build_process, 'start') as start:
                 window.start_build('complete')
                 window._build_finished(0, QProcess.NormalExit)
                 window._build_finished(0, QProcess.NormalExit)
                 self.assertIn('Installer build succeeded', warning.call_args.args[2])
                 self.assertIn('disk full', warning.call_args.args[2])
                 information.assert_not_called()
+                self.assertFalse(window.record_actions.isHidden())
+                window.build_note_field.setText('Draft for another build')
+                window.retry_record_button.click()
+                self.assertEqual(start.call_count, 2)
+                self.assertEqual(record.call_args_list[0], record.call_args_list[1])
+                self.assertEqual(record.call_args.args[1]['version_change_reason'], 'Original release reason')
+                self.assertEqual(window.build_note_field.text(), 'Draft for another build')
+                self.assertTrue(window.record_actions.isHidden())
+                information.assert_called_once()
             window.close()
 
     def test_settings_changed_during_installer_are_not_archived(self):
@@ -293,7 +373,8 @@ class BuildLauncherTests(unittest.TestCase):
             window = build_launcher.BuildLauncher()
             with patch.object(window, 'refresh_checks'), patch.object(window, 'refresh_review'), \
                  patch.object(window, '_build_requirements', return_value=[]), \
-                 patch.object(config_archive, 'capture_build', return_value={}), \
+                 patch.object(window, '_confirm_installer_build', return_value=True), \
+                 patch.object(config_archive, 'capture_build', return_value=self.build_context(window)), \
                  patch.object(config_archive, 'verify_build_inputs', side_effect=[None, ValueError('config.py changed')]), \
                  patch.object(config_archive, 'record_success') as record, \
                  patch.object(QMessageBox, 'warning') as warning, \
@@ -303,6 +384,7 @@ class BuildLauncherTests(unittest.TestCase):
                 window._build_finished(0, QProcess.NormalExit)
                 record.assert_not_called()
                 self.assertIn('config.py changed', warning.call_args.args[2])
+                self.assertTrue(window.record_actions.isHidden())
             window.close()
 
     def test_successful_installer_creates_archive_once_and_history_each_time(self):
@@ -313,29 +395,103 @@ class BuildLauncherTests(unittest.TestCase):
             shutil.copy2(build_launcher.ROOT / 'Development/src/config.py', config)
             original, _, values = build_launcher.config_editor.read_config(config)
             values['PRODUCTION_MODE'] = True
+            values['APP_VERSION'] = '1.0.10'
+            values['CUSTOMER_ID'] = 'ANU001'
             build_launcher.config_editor.apply_config(config, original, values)
+            saved = config.read_bytes()
             archive = root / 'Development/client_configs'
             archive.mkdir(parents=True)
+            legacy = archive / 'build_legacy.json'
+            legacy.write_text(json.dumps({'customer_id': 'ANU001', 'app_version': '1.0.9',
+                                          'installer_status': 'succeeded', 'built_at': '2026-01-01T00:00:00Z'}),
+                              encoding='utf-8')
             with patch.object(build_launcher, 'ROOT', root), \
                  patch.object(build_launcher.environment_check, 'check_environment', return_value=[]), \
                  patch.object(build_launcher.review_inputs, 'licensing', return_value=(['key'], True, 'Matches')), \
                  patch.object(config_archive.review_inputs.build_exe, 'validate_production_license_key'), \
                  patch.object(config_archive.review_inputs, 'expected_key_id', return_value='key'):
                 window = build_launcher.BuildLauncher()
-                window.customer_id_field.setText('ANU001')
+                self.assertEqual(window.customer_id_field.text(), 'ANU001')
+                self.assertEqual(window.version_input.choice.currentText(), 'Patch update (1.0.10)')
+                self.assertIn('1.0.9', window.build_note_hint.text())
+                with patch.object(build_launcher.config_editor, 'validate'):
+                    self.assertTrue(any('version-change reason' in item for item in window._build_requirements('complete')))
+                    self.assertFalse(any('version-change reason' in item for item in window._build_requirements('exe')))
                 with patch.object(window, 'refresh_checks'), patch.object(window, 'refresh_review'), \
-                     patch.object(window, '_build_requirements', return_value=[]), \
                      patch.object(QMessageBox, 'information') as message, \
-                     patch.object(window.build_process, 'start'):
-                    for expected in ('Configuration archived:', 'Configuration unchanged; no new archive created.'):
-                        window.start_build('complete')
-                        window._build_finished(0, QProcess.NormalExit)
-                        window._build_finished(0, QProcess.NormalExit)
-                        self.assertIn(expected, message.call_args.args[2])
+                     patch.object(QMessageBox, 'warning') as warning, \
+                     patch.object(window.build_process, 'start') as start:
+                    window.start_build('complete')
+                    self.assertIn('version-change reason', warning.call_args.args[2])
+                    self.assertFalse(window._building)
+                    with patch.object(window, '_build_requirements', return_value=[]):
+                        for note, expected in (
+                            ('Fixed café receipt search', 'Configuration archived:'),
+                            ('Rebuilt with the same config', 'Configuration unchanged; no new archive created.'),
+                        ):
+                            window.build_note_field.setText(note)
+                            window.start_build('complete')
+                            window._build_finished(0, QProcess.NormalExit)
+                            window._build_finished(0, QProcess.NormalExit)
+                            self.assertIn('--no-replace', start.call_args.args[1])
+                            self.assertIn(expected, message.call_args.args[2])
+                            self.assertEqual(window.build_note_field.text(), '')
                 self.assertEqual(len(list(archive.glob('*_config.py'))), 1)
-                self.assertEqual(len(list(archive.glob('*_metadata.json'))), 1)
-                self.assertEqual(len(list(archive.glob('build_*.json'))), 2)
+                companion, = archive.glob('*_metadata.json')
+                records = [json.loads(path.read_text(encoding='utf-8'))
+                           for path in archive.glob('*_build.json')]
+                release, rebuild = sorted(records, key=lambda data: data['built_at'])
+                self.assertEqual(release['app_version'], '1.0.10')
+                self.assertEqual(release['previous_app_version'], '1.0.9')
+                self.assertEqual(release['platform'], 'windows')
+                self.assertEqual(release['version_change_reason'], 'Fixed café receipt search')
+                self.assertIsNone(rebuild['version_change_reason'])
+                self.assertEqual(rebuild['build_note'], 'Rebuilt with the same config')
+                self.assertEqual(rebuild['config_filename'], release['config_filename'])
+                metadata = json.loads(companion.read_text(encoding='utf-8'))
+                self.assertEqual(metadata['build_id'], release['build_id'])
+                self.assertNotIn('version_change_reason', metadata)
+                self.assertEqual(config.read_bytes(), saved)
                 window.close()
+
+    def test_installer_downgrade_is_blocked_before_any_confirmation(self):
+        with patch.object(build_launcher.environment_check, 'check_environment', return_value=[]):
+            window = build_launcher.BuildLauncher()
+            self.addCleanup(window.close)
+            mode = window.form_fields['PRODUCTION_MODE']
+            mode.setCurrentIndex(mode.findData(True))
+            window.customer_id_field.setText('TEST1')
+            window.build_note_field.setText('Rollback')
+            with patch.object(config_archive, 'windows_build_versions', return_value=('1.0.8', '65535.0.10')), \
+                 patch.object(QMessageBox, 'warning') as warning, \
+                 patch.object(QMessageBox, 'question') as confirm, \
+                 patch.object(window.build_process, 'start') as start:
+                window.start_build('complete')
+                self.assertFalse(window.build_button.isEnabled())
+                self.assertIn('Select a valid release target', warning.call_args.args[2])
+                self.assertIn('Choose a release target', window.build_note_hint.text())
+                self.assertEqual(window.version_input.choice.currentIndex(), -1)
+                confirm.assert_not_called()
+                start.assert_not_called()
+
+    def test_declining_replacement_stops_build(self):
+        with tempfile.TemporaryDirectory() as folder, \
+             patch.object(build_launcher, 'ROOT', Path(folder)), \
+             patch.object(build_launcher.environment_check, 'check_environment', return_value=[]):
+            window = build_launcher.BuildLauncher()
+            self.addCleanup(window.close)
+            output = Path(folder) / 'Production/release/SelvamPOS-Setup-1.0.9.exe'
+            output.parent.mkdir(parents=True)
+            output.write_bytes(b'prior installer')
+            context = {'app_version': '1.0.9', 'previous_app_version': '1.0.9'}
+            with patch.object(window, '_build_requirements', return_value=[]), \
+                 patch.object(config_archive, 'capture_build', return_value=context), \
+                 patch.object(QMessageBox, 'question', return_value=QMessageBox.No) as confirm, \
+                 patch.object(window.build_process, 'start') as start:
+                window.start_build('complete')
+                self.assertIn('replace the existing installer', confirm.call_args.args[2])
+                start.assert_not_called()
+                self.assertEqual(output.read_bytes(), b'prior installer')
 
     def test_build_gates_distinguish_executable_and_installer(self):
         with patch.object(build_launcher.environment_check, 'check_environment', return_value=[]):
@@ -359,15 +515,21 @@ class BuildLauncherTests(unittest.TestCase):
             window = build_launcher.BuildLauncher()
             self.addCleanup(window.close)
             self.assertIn('Review required', window.config_heading.text())
-            with patch.object(build_launcher.config_editor, 'validate', side_effect=lambda values, root: values), \
-                 patch.object(QMessageBox, 'question', return_value=QMessageBox.Yes):
-                window.apply_settings()
+            with patch.object(build_launcher.config_editor, 'validate', side_effect=lambda values, root: values):
+                window.device_settings_confirm.setChecked(True)
+                self.assertFalse(window._config_reviewed)
+                window.client_settings_confirm.setChecked(True)
             self.assertIn('Reviewed', window.config_heading.text())
             self.assertIn('Completed', window.stage_badges[2].text())
+            self.assertIn('Completed', window.stage_badges[3].text())
             self.assertTrue(window._config_reviewed)
             window.form_fields['COMPANY_NAME'].setText('Changed value')
-            self.assertIn('Changes not applied', window.config_heading.text())
+            self.assertIn('Review required', window.config_heading.text())
             self.assertIn('Pending review', window.stage_badges[2].text())
+            self.assertIn('Completed', window.stage_badges[3].text())
+            self.assertFalse(window._config_reviewed)
+            window.form_fields['PRINTER_IP'].setText('192.0.2.10')
+            self.assertFalse(window.device_settings_confirm.isChecked())
             self.assertFalse(window._config_reviewed)
 
     def test_external_config_change_requires_reload(self):

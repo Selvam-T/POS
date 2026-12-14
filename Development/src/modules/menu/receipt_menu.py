@@ -219,6 +219,7 @@ def launch_receipt_dialog(host_window, *args, **kwargs):
             input_handler.setup_name_search_lineedit(
                 product_name_line,
                 names,
+                on_selected=_clear_product_code_when_name_edited,
                 trigger_on_finish=False,
             )
         except Exception:
@@ -260,12 +261,6 @@ def launch_receipt_dialog(host_window, *args, **kwargs):
         except Exception:
             return None
 
-    def _lookup_product_by_name(name_text: str) -> Optional[Dict[str, Any]]:
-        try:
-            return input_handler.get_coordinator_lookup(name_text, "name")
-        except Exception:
-            return None
-
     def _sync_product_from_code(*, show_error: bool = False) -> Optional[Dict[str, Any]]:
         code_text = _line_text(widgets["product_code"])
         if not code_text:
@@ -284,24 +279,6 @@ def launch_receipt_dialog(host_window, *args, **kwargs):
             _mark_product_error(widgets["product_code"], "Product code not found.")
         return None
 
-    def _sync_product_from_name(*, show_error: bool = False) -> Optional[Dict[str, Any]]:
-        name_text = _line_text(product_name_line)
-        if not name_text:
-            widgets["product_code"].clear()
-            _set_input_error(product_name_line, False)
-            return None
-        result = _lookup_product_by_name(name_text)
-        if result:
-            widgets["product_code"].setText(str(result.get("code") or ""))
-            _set_product_name_text(str(result.get("name") or name_text))
-            _set_input_error(product_name_line, False)
-            _set_input_error(widgets["product_code"], False)
-            return result
-        widgets["product_code"].clear()
-        if show_error:
-            _mark_product_error(product_name_line, "Product name not found.")
-        return None
-
     def _clear_product_name_when_code_edited(_text=None) -> None:
         _set_input_error(widgets["product_code"], False)
         _set_product_name_text("")
@@ -316,7 +293,8 @@ def launch_receipt_dialog(host_window, *args, **kwargs):
 
     def _clear_product_code_when_name_edited(_text=None) -> None:
         _set_input_error(product_name_line, False)
-        widgets["product_code"].clear()
+        product_code_line.clear()
+        _set_input_error(product_code_line, False)
 
     def _commit_product_code() -> None:
         if not _line_text(widgets["product_code"]):
@@ -324,14 +302,6 @@ def launch_receipt_dialog(host_window, *args, **kwargs):
             _focus_search_btn()
             return
         if _sync_product_from_code(show_error=True):
-            _focus_search_btn()
-
-    def _commit_product_name() -> None:
-        if not _line_text(product_name_line):
-            _set_input_error(product_name_line, False)
-            _focus_search_btn()
-            return
-        if _sync_product_from_name(show_error=True):
             _focus_search_btn()
 
     def _barcode_override(barcode: str) -> bool:
@@ -378,13 +348,15 @@ def launch_receipt_dialog(host_window, *args, **kwargs):
         _set_note_locked(not (can_void and void_radio.isChecked()))
 
     def _build_search_params() -> Dict[str, Any]:
+        product_code = _line_text(widgets["product_code"])
         return {
             "status": _status_value(_combo_text(status_combo)),
             "date_type": _date_type_value(_combo_text(date_type_combo)),
             "from_date": _date_text(from_date),
             "to_date": _date_text(to_date),
             "receipt_no": _line_text(widgets["receipt_no"]),
-            "product_code": _line_text(widgets["product_code"]),
+            "product_code": product_code,
+            "product_name": "" if product_code else _line_text(product_name_line),
         }
 
     def _render_preview(row: Optional[Dict[str, Any]]) -> None:
@@ -619,7 +591,7 @@ def launch_receipt_dialog(host_window, *args, **kwargs):
                     _commit_product_code()
                     return True
                 if obj is product_name_line:
-                    _commit_product_name()
+                    _focus_search_btn()
                     return True
                 if obj in (status_combo, date_type_combo, widgets["receipt_no"]):
                     try:

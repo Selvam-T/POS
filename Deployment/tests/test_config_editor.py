@@ -52,6 +52,11 @@ class ConfigEditorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             config_editor.validate(self.values, self.root)
 
+    def test_production_rejects_invalid_customer_id(self):
+        values = dict(self.values, PRODUCTION_MODE=True, CUSTOMER_ID='bad id')
+        with self.assertRaisesRegex(ValueError, 'Customer ID'):
+            config_editor.validate(values, self.root)
+
     def test_stale_file_is_not_overwritten(self):
         self.path.write_bytes(self.original + b'\n# external edit\n')
         with self.assertRaisesRegex(ValueError, 'changed since'):

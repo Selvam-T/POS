@@ -97,7 +97,7 @@ QWidget#navBar {
 
 QPushButton#navigationButton {
     background-color: transparent;
-    color: #475569;
+    color: #124612;
     border: none;
     border-radius: 6px;
     padding: 8px 16px;
@@ -108,7 +108,10 @@ QPushButton#navigationButton {
 
 QPushButton#navigationButton:hover {
     background-color: rgba(255, 255, 255, 0.55);
-    color: #0f172a;
+}
+
+QPushButton#navigationButton[keyProvisioning="true"]:!checked {
+    color: #532184;
 }
 
 QPushButton#navigationButton:checked {

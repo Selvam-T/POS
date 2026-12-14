@@ -11,6 +11,32 @@ DEPLOYMENT_DIR = Path(__file__).resolve().parents[1]
 GENERATED_DIR = DEPLOYMENT_DIR / 'version_info'
 DEFAULT_CONFIG = DEPLOYMENT_DIR.parent / 'Development' / 'src' / 'config.py'
 REQUIRED = ('APP_VERSION', 'DEVELOPER_NAME')
+MAX_VERSION_COMPONENT = 65535
+VERSION_COMPONENT_PATTERN = r'(?:0|[1-9][0-9]{0,4})'
+VERSION_PATTERN = re.compile(r'\.'.join([VERSION_COMPONENT_PATTERN] * 3))
+
+
+def parse_version(version):
+    """Return the numeric Major, Minor and Patch components used in Windows builds."""
+    if not isinstance(version, str) or not VERSION_PATTERN.fullmatch(version):
+        raise ValueError('APP_VERSION must be major.minor.patch with components from 0 to 65535')
+    parts = tuple(int(part) for part in version.split('.'))
+    if any(part > MAX_VERSION_COMPONENT for part in parts):
+        raise ValueError('Each APP_VERSION component must be between 0 and 65535')
+    return parts
+
+
+def release_targets(baseline):
+    """Return the rebuild and each single-bump target available on Windows."""
+    major, minor, patch = parse_version(baseline)
+    targets = {'Rebuild current version': baseline}
+    if patch < MAX_VERSION_COMPONENT:
+        targets['Patch update'] = f'{major}.{minor}.{patch + 1}'
+    if minor < MAX_VERSION_COMPONENT:
+        targets['Minor update'] = f'{major}.{minor + 1}.0'
+    if major < MAX_VERSION_COMPONENT:
+        targets['Major release'] = f'{major + 1}.0.0'
+    return targets
 
 
 def read_metadata(config_path):
@@ -40,13 +66,7 @@ def read_metadata(config_path):
     for name in REQUIRED:
         if name not in values:
             raise ValueError(f'Missing {name} in {config_path}')
-    version = values['APP_VERSION']
-    if not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', version):
-        raise ValueError('APP_VERSION must be major.minor.patch (for example 1.2.3)')
-    parts = tuple(int(part) for part in version.split('.'))
-    if any(part > 65535 for part in parts):
-        raise ValueError('Each APP_VERSION component must be between 0 and 65535')
-    return values, parts + (0,)
+    return values, parse_version(values['APP_VERSION']) + (0,)
 
 
 def render_windows(values, numeric_version):
