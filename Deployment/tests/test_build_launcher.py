@@ -58,6 +58,9 @@ class BuildLauncherTests(unittest.TestCase):
             self.assertIn('Missing package', window.results.toPlainText())
             self.assertIn('Needs attention', window.environment_heading.text())
             self.assertFalse(window.build_button.isEnabled())
+            self.assertEqual(set(window.stage_badges), {1, 2, 3, 4, 5})
+            self.assertIn('Pending review', window.stage_badges[1].text())
+            self.assertIn('Pending build', window.stage_badges[5].text())
 
     def test_missing_requirements_disables_install(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -164,9 +167,12 @@ class BuildLauncherTests(unittest.TestCase):
                 window.runtime_confirm.setChecked(True)
                 self.assertIn('Reviewed', window.license_heading.text())
                 self.assertIn('Reviewed', window.starter_heading.text())
+                self.assertIn('Completed', window.stage_badges[3].text())
+                self.assertIn('Completed', window.stage_badges[4].text())
                 (runtime / 'changed.txt').write_text('changed', encoding='utf-8')
                 window.refresh_review()
                 self.assertFalse(window.runtime_confirm.isChecked())
+                self.assertIn('Pending review', window.stage_badges[4].text())
                 self.assertTrue(window.database_confirm.isChecked())
                 self.assertTrue(window.license_confirm.isChecked())
                 window.form_fields['DATABASE_FILENAME'].setText('different.db')
@@ -227,6 +233,7 @@ class BuildLauncherTests(unittest.TestCase):
                     self.assertEqual(scripts, expected)
                     self.assertIn('completed successfully', window.build_output.toPlainText())
                     self.assertIn('Success', window.build_heading.text())
+                    self.assertIn('Completed', window.stage_badges[5].text())
                     self.assertIn('SelvamPOS-Setup-' if action == 'complete' else 'SelvamPOS.exe', message.call_args.args[2])
                 window.close()
 
@@ -242,6 +249,7 @@ class BuildLauncherTests(unittest.TestCase):
                 self.assertEqual(start.call_count, 1)
                 self.assertIn('failed', window.build_output.toPlainText())
                 self.assertIn('Failed', window.build_heading.text())
+                self.assertIn('Failed', window.stage_badges[5].text())
                 self.assertFalse(window._building)
             window.close()
 
@@ -355,9 +363,11 @@ class BuildLauncherTests(unittest.TestCase):
                  patch.object(QMessageBox, 'question', return_value=QMessageBox.Yes):
                 window.apply_settings()
             self.assertIn('Reviewed', window.config_heading.text())
+            self.assertIn('Completed', window.stage_badges[2].text())
             self.assertTrue(window._config_reviewed)
             window.form_fields['COMPANY_NAME'].setText('Changed value')
             self.assertIn('Changes not applied', window.config_heading.text())
+            self.assertIn('Pending review', window.stage_badges[2].text())
             self.assertFalse(window._config_reviewed)
 
     def test_external_config_change_requires_reload(self):

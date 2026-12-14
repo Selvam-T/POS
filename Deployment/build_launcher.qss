@@ -11,6 +11,11 @@ QLabel#heading { font-size: 17px; font-weight: bold; color: #173a7a; }
 QLabel#subheading { font-size: 15px; font-weight: bold; color: #0f172a; margin-top: 16px; }
 QLabel#helper { color: #475569; }
 QLabel#fieldLabel { font-size: 16px; }
+QLabel#stageBadge { border-radius: 12px; padding: 6px 14px; font-weight: 600; margin-top: 12px; }
+QLabel#stageBadge[badgeState="completed"] { background: #dcfce7; color: #166534; border: 1px solid #86caa0; }
+QLabel#stageBadge[badgeState="pending"], QLabel#stageBadge[badgeState="attention"] { background: #fff7ed; color: #9a3412; border: 1px solid #fdba74; }
+QLabel#stageBadge[badgeState="running"] { background: #dbeafe; color: #1e40af; border: 1px solid #93b4e9; }
+QLabel#stageBadge[badgeState="failed"] { background: #fef2f2; color: #991b1b; border: 1px solid #fca5a5; }
 QLabel#keyStatus { padding: 10px; margin-top: 6px; margin-bottom: 6px; border-radius: 6px; }
 QLabel#keyStatus[keyState="valid"] { background: #ecfdf5; color: #166534; border: 1px solid #86caa0; }
 QLabel#keyStatus[keyState="error"] { background: #fff7ed; color: #9a3412; border: 1px solid #fdba74; }

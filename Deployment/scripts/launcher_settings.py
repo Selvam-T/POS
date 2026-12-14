@@ -141,6 +141,7 @@ class LauncherSettings:
         section.addLayout(actions)
         if load_error:
             section.addWidget(QLabel('Could not load config.py: ' + load_error))
+        self._add_stage_badge(section, 2)
 
     def _customer_id_changed(self, value):
         if hasattr(self, 'archive_check_result'):

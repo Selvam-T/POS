@@ -107,7 +107,7 @@ class ActivationDialog(QDialog):
     def copy_request(self):
         machine_id = self.machine_id_field.text()
         if machine_id:
-            QApplication.clipboard().setText(f'SelvamPOS activation request\nMachine ID: {machine_id}')
+            QApplication.clipboard().setText(machine_id)
 
     def choose_license(self):
         path, _ = QFileDialog.getOpenFileName(self, 'Import license', '', 'License files (*.lic)')

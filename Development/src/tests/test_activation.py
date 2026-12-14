@@ -167,7 +167,7 @@ class ActivationTests(unittest.TestCase):
     def test_copy_request_and_unavailable_machine(self):
         dialog = self.dialog()
         dialog.copy_request()
-        self.assertIn(MACHINE, QApplication.clipboard().text())
+        self.assertEqual(MACHINE, QApplication.clipboard().text())
         unavailable = self.dialog(lambda: MachineIdResult(MachineStatus.IDENTIFIER_UNAVAILABLE))
         self.assertFalse(unavailable.copy_button.isEnabled())
         self.assertIn('unavailable', unavailable.error_label.text())

@@ -292,23 +292,28 @@ class IssuerWindow(QWidget):
             key_id, public_hex = prepare_public_key.public_key_entry(public, private, password)
             original, _, current = prepare_public_key.read_trusted_keys(prepare_public_key.TRUSTED_KEYS_PATH)
         except (OSError, ValueError, TypeError, SyntaxError):
+            self._set_status_banner(self.prepare_result,
+                                    'Key verification failed. Check the key files, passphrase and trusted-key configuration.',
+                                    'error')
             QMessageBox.warning(self, 'Key preparation failed',
                                 'Check the key files, passphrase and trusted-key configuration.')
             return
         self._prepared_key = (original, key_id, public_hex, tuple(current))
-        self.prepare_result.setText(f'Verified key ID: {key_id}\nPublic key: {public_hex}\n'
-                                    f'Current key IDs: {", ".join(current) if current else "none"}')
-        self.prepare_result.show()
+        self._set_status_banner(self.prepare_result,
+                                f'Verified key ID: {key_id}\nPublic key: {public_hex}\n'
+                                f'Current key IDs: {", ".join(current) if current else "none"}', 'valid')
         self.apply_key_action.setEnabled(True)
 
     def apply_trusted_key(self):
         if self._prepared_key is None:
             return
         original, key_id, public_hex, current = self._prepared_key
+        profile = self.profile_selection.currentText()
         message = (f'Apply key ID {key_id}?\n\nThis replaces all current trusted keys '
                    f'({", ".join(current) if current else "none"}). Licenses signed by '
-                   'other keys will no longer be accepted by builds using this configuration.\n\n'
-                   'Use the production key before building for customers.')
+                   'other keys will no longer be accepted by builds using this configuration.')
+        if profile == 'Development':
+            message += '\n\nUse the production key before building for customers.'
         if QMessageBox.question(self, 'Apply trusted key', message,
                                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
@@ -320,8 +325,13 @@ class IssuerWindow(QWidget):
             QMessageBox.warning(self, 'Could not apply trusted key', str(exc))
             return
         self._clear_prepared_key()
-        QMessageBox.information(self, 'Trusted key applied',
-                                'The POS source configuration was updated. Rebuild the POS for this key to reach customers.')
+        if profile == 'Development':
+            result_message = ('The POS source configuration now trusts the key selected for Development. '
+                              'Restart the source application to use it; rebuild any packaged development executable.')
+        else:
+            result_message = ('The POS source configuration now trusts the key selected for Production. '
+                              'Build the customer application to include it.')
+        QMessageBox.information(self, 'Trusted key applied', result_message)
 
     def _issue_page(self):
         page = QWidget()
@@ -367,6 +377,15 @@ class IssuerWindow(QWidget):
         note.setWordWrap(True)
         note.setContentsMargins(0, 12, 0, 0)
         layout.addWidget(note)
+        self.issue_result = QLabel('')
+        self.issue_result.setObjectName('statusBanner')
+        self.issue_result.setWordWrap(True)
+        self.issue_result.hide()
+        layout.addWidget(self.issue_result)
+        for field in (self.customer, self.machine, self.registry, self.private):
+            field.textChanged.connect(self._clear_issue_result)
+        self.kind.currentIndexChanged.connect(self._clear_issue_result)
+        self.expiry.dateChanged.connect(self._clear_issue_result)
 
         layout.addStretch()
 
@@ -439,12 +458,20 @@ class IssuerWindow(QWidget):
         outer.addWidget(card)
         return page
 
+    @staticmethod
+    def _set_status_banner(label, text, state):
+        label.setProperty('statusState', state)
+        label.style().unpolish(label)
+        label.style().polish(label)
+        label.setText(text)
+        label.setVisible(True)
+
     def _set_verify_result(self, text, state='info'):
-        self.verify_result.setProperty('statusState', state)
-        self.verify_result.style().unpolish(self.verify_result)
-        self.verify_result.style().polish(self.verify_result)
-        self.verify_result.setText(text)
-        self.verify_result.setVisible(True)
+        self._set_status_banner(self.verify_result, text, state)
+
+    def _clear_issue_result(self):
+        self.issue_result.clear()
+        self.issue_result.hide()
 
     def _clear_verify_result(self):
         self.verify_result.clear()
@@ -467,6 +494,7 @@ class IssuerWindow(QWidget):
         self.registry.setText(str(issuer.ROOT / 'Licensing' / 'registry.db'))
         self.private.clear()
         self._show_expiry(self.kind.currentText())
+        self._clear_issue_result()
         self.customer.setFocus()
 
     def clear_verify(self):
@@ -482,6 +510,9 @@ class IssuerWindow(QWidget):
         self._set_verify_result(message, state='valid' if status == 'VALID' else 'error')
 
     def _warn_field(self, widget, title, message):
+        if hasattr(self, 'issue_result') and widget in (self.customer, self.machine, self.kind,
+                                                         self.expiry, self.registry, self.private):
+            self._set_status_banner(self.issue_result, message, 'error')
         QMessageBox.warning(self, title, message)
         if widget is not None:
             widget.setFocus()
@@ -741,6 +772,7 @@ class IssuerWindow(QWidget):
             if password is None:
                 return
             if not password:
+                self._set_status_banner(self.issue_result, 'Enter the private key passphrase.', 'error')
                 QMessageBox.warning(self, 'Passphrase', 'Enter the private key passphrase.')
                 return
             # Date picker represents the last valid UTC date; expiry is next midnight.
@@ -750,15 +782,18 @@ class IssuerWindow(QWidget):
                                           machine_id=None if kind == 'DEMO' else machine, license_type=kind,
                                           expires_at=expires)
             except (OSError, ValueError, TypeError, sqlite3.Error) as exc:
+                self._set_status_banner(self.issue_result, 'License not issued: ' + str(exc), 'error')
                 QMessageBox.warning(self, 'License not issued', str(exc))
                 return
             try:
                 output = issuer.export_default_license(registry, license_id, customer)
             except OSError as exc:
+                self._set_status_banner(self.issue_result, f'License {license_id} was recorded but could not be exported.', 'error')
                 QMessageBox.warning(self, 'Export failed',
                                     f'License {license_id} was recorded but could not be exported: {exc}\n'
                                     'Use the issuer export command to recover it.')
                 return
+            self._set_status_banner(self.issue_result, f'License ID: {license_id}\nSaved to: {output}', 'valid')
             QMessageBox.information(self, 'License issued', f'License ID: {license_id}\nSaved to: {output}')
         finally:
             self.issue_action.setEnabled(True)

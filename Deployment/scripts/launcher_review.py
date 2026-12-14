@@ -54,6 +54,7 @@ class LauncherReview:
         section.addWidget(self.license_confirm)
         self.license_choice.buttonClicked.connect(self._license_status_changed)
         self.license_confirm.toggled.connect(self._review_headings)
+        self._add_stage_badge(section, 3)
 
     def _license_status_changed(self):
         self.license_confirm.setChecked(False)
@@ -100,13 +101,13 @@ class LauncherReview:
         for name in ('COMPANY_NAME', 'DATABASE_FILENAME'):
             self.form_fields[name].textChanged.connect(self._review_form_changed)
         self.form_fields['PRODUCTION_MODE'].currentIndexChanged.connect(self._review_form_changed)
+        self._add_stage_badge(section, 4)
 
     def _review_form_changed(self):
         sender = self.sender()
         if sender in (self.form_fields['COMPANY_NAME'], self.form_fields['PRODUCTION_MODE']):
             self.license_confirm.setChecked(False)
             self.runtime_confirm.setChecked(False)
-        if sender in (self.form_fields['COMPANY_NAME'], self.form_fields['PRODUCTION_MODE']):
             self.license_choice.setExclusive(False)
             for button in self.license_choice.buttons():
                 button.setChecked(False)
@@ -134,10 +135,7 @@ class LauncherReview:
 
     def refresh_review(self, force=False):
         name = self.form_fields['DATABASE_FILENAME'].text().strip()
-        db_dir = self._root / 'Development/db'
-        # Never use an untrusted filename to probe outside the database folder.
-        safe = bool(name) and Path(name).name == name and '/' not in name and '\\' not in name
-        db = db_dir / name if safe else db_dir / '__invalid_database_name__'
+        db = self._database_review_path(name)
         runtime = self._root / 'Development/runtime_data'
         key_paths = [self._root / 'Development/src/modules/licensing/trusted_keys.py',
                      self._root / 'Licensing/keys/development/development-public.bin', self._root / 'Licensing/keys/production/production-public.bin']
@@ -215,10 +213,14 @@ class LauncherReview:
 
     def recheck_database(self):
         name = self.form_fields['DATABASE_FILENAME'].text().strip()
-        safe = bool(name) and Path(name).name == name and '/' not in name and '\\' not in name
-        db = self._root / 'Development/db' / (name if safe else '__invalid_database_name__')
+        db = self._database_review_path(name)
         signature = review_inputs.signature([db, Path(str(db) + '-wal'), self.config_path])
         if self._review_signature is not None and signature != self._review_signature[1]:
             self.database_confirm.setChecked(False)
         self._update_database_result(name)
         self._review_headings()
+
+    def _database_review_path(self, name):
+        # Never probe outside the database folder with an untrusted filename.
+        safe = bool(name) and Path(name).name == name and '/' not in name and '\\' not in name
+        return self._root / 'Development/db' / (name if safe else '__invalid_database_name__')

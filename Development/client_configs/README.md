@@ -1,10 +1,10 @@
 # Customer configuration archives
 
-This folder is reserved for developer-side customer configuration archives and
-their companion JSON metadata. The files are local and excluded from Git;
+This folder contains developer-side customer configuration archives, companion
+metadata and build history. The files are local and excluded from Git;
 `.gitkeep` and this guide keep the folder and instructions in the repository.
-Keep secure backups because the archived settings can contain customer and
-PayNow details.
+Archived settings may contain customer and PayNow details. Git exclusion does
+not restrict access, so protect the folder and back it up separately.
 
 The build launcher requires a **Customer ID** for a production installer build.
 Reuse the same identifier for the customer even if their company name changes;
@@ -28,9 +28,7 @@ to associate records, including after a company-name change.
 The companion JSON stores the customer ID, full company name, app version,
 SHA-256 fingerprint, file-modified and archive timestamps, trusted key ID,
 build ID, installer name and success status. The file-modified timestamp is
-informational; the fingerprint compares contents. Archived config files may
-contain customer-specific payment details. Git exclusion does not restrict
-access; protect and back up this directory separately.
+informational; the fingerprint compares contents.
 
 Each successful production installer build also creates a `build_<id>.json`
 history record, including when the configuration is unchanged. It identifies

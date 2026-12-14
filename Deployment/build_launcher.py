@@ -28,6 +28,8 @@ class BuildLauncher(LauncherSettings, LauncherReview, LauncherBuild, QWidget):
         self.setMinimumSize(680, 500)
         self.setStyleSheet((Path(__file__).resolve().parent / 'build_launcher.qss').read_text(encoding='utf-8'))
         self.setObjectName('launcher')
+        self.stage_badges = {}
+        self._stage_states = {}
         layout = QVBoxLayout(self)
         title = QLabel('SelvamPOS Build Launcher')
         title.setObjectName('title')
@@ -73,6 +75,7 @@ class BuildLauncher(LauncherSettings, LauncherReview, LauncherBuild, QWidget):
         self.install_output.setPlaceholderText('Dependency installation output appears here.')
         self.install_output.setMinimumHeight(90)
         environment.addWidget(self.install_output)
+        self._add_stage_badge(environment, 1)
 
         self._configuration_section(content_layout)
         self._licensing_section(content_layout)
@@ -94,6 +97,7 @@ class BuildLauncher(LauncherSettings, LauncherReview, LauncherBuild, QWidget):
         build_actions.addWidget(self.exe_button)
         build_actions.addStretch()
         section.addLayout(build_actions)
+        self._add_stage_badge(section, 5)
         self.build_button = QPushButton('Build installer')
         self.build_button.setObjectName('buildPrimary')
         self.build_button.setEnabled(False)
@@ -148,10 +152,38 @@ class BuildLauncher(LauncherSettings, LauncherReview, LauncherBuild, QWidget):
         parent.addWidget(frame)
         return layout
 
-    @staticmethod
-    def _set_heading_status(label, title, status, ready):
+    def _set_heading_status(self, label, title, status, ready):
         color = '#15803d' if ready else '#c25a00'
         label.setText(f'{title} — <span style="color: {color};">{status}</span>')
+        stage = int(title.split('.', 1)[0])
+        self._set_stage_badge(stage, 'completed' if ready else 'pending', status)
+
+    def _add_stage_badge(self, layout, stage):
+        badge = QLabel()
+        badge.setObjectName('stageBadge')
+        badge.setAlignment(Qt.AlignCenter)
+        layout.addWidget(badge, alignment=Qt.AlignHCenter)
+        self.stage_badges[stage] = badge
+        state, detail = self._stage_states.get(stage, ('pending', 'Pending build' if stage == 5 else 'Review required'))
+        self._set_stage_badge(stage, state, detail)
+
+    def _set_stage_badge(self, stage, state, detail):
+        self._stage_states[stage] = (state, detail)
+        badge = self.stage_badges.get(stage)
+        if badge is None:
+            return
+        text = {'completed': 'Completed', 'pending': 'Pending review',
+                'running': 'In progress', 'failed': 'Failed', 'attention': 'Needs attention'}[state]
+        if stage == 5 and state == 'pending':
+            text = 'Pending build'
+        if state == 'pending' and detail not in ('Review required', 'Pending build'):
+            text += f' ({detail})'
+        if stage == 5 and state == 'completed':
+            text += ' (last build)'
+        badge.setText(f'Stage {stage} — {text}')
+        badge.setProperty('badgeState', state)
+        badge.style().unpolish(badge)
+        badge.style().polish(badge)
 
 
     def closeEvent(self, event):

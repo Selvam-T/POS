@@ -96,6 +96,8 @@ Work through the sections from top to bottom. Green status text indicates a
 completed check or review; orange indicates attention or review is needed. The
 build area explains outstanding requirements, and unavailable buttons have a
 tooltip describing their applicable requirements.
+The centered badge at the bottom of each section repeats its status. The build
+badge reports the last build's outcome and highlights archive errors separately.
 
 ## 1. Build environment
 
@@ -112,21 +114,8 @@ and assets needed for the build.
 
 ## 2. Application and client settings
 
-The fields load the build settings from `Development/src/config.py`. These are
-shared project settings: review them for the intended customer before every
-customer build. They include:
-
-**Customer ID** is developer-side metadata for the planned configuration
-archive, not a setting in `config.py` or the customer application. Use the same
-ID for the customer even if their name changes. It accepts 1–32 letters or
-digits, with hyphens and underscores after the first character; IDs are
-canonicalized to uppercase. The field is required for a production installer
-and lasts only for the open launcher session. **Check saved configuration against archive** compares
-the saved `config.py` with the latest archive for that ID; it does not include
-unsaved form edits. A successful production installer build archives changed
-settings and records build history; executable-only and development builds do
-not. The launcher reports the result separately if archiving fails. See
-[client_configs/README.md](../Development/client_configs/README.md).
+The fields load shared settings from `Development/src/config.py`; review them
+for the intended customer before every build:
 
 - **Application:** `APP_VERSION`, developer and company names, address, starter
   database filename, login logo and Production Mode. The version uses
@@ -141,6 +130,16 @@ not. The launcher reports the result separately if archiving fails. See
 - **Dynamic PAYNOW QR generation:** review the intended customer's PayNow details.
   Keep them correct even with static QR enabled: the application falls back to a
   generated QR if the static image cannot be loaded.
+
+**Customer ID** identifies the customer for configuration archives; it is not
+written to `config.py` or the POS application. Enter the same ID for each
+production installer, even if the customer's name changes. It accepts 1–32
+letters or digits, with hyphens and underscores after the first character, and
+is normalized to uppercase. The entry lasts for the open launcher session.
+**Check saved configuration against archive** compares the saved `config.py`,
+not unapplied form edits, with that customer's latest archive. See the
+[archive guide](../Development/client_configs/README.md) for the files created
+after an installer build.
 
 Use **Browse** to select the starter database from `Development/db/` or an image.
 An image selected outside `Development/src/assets/images/` is copied into that
@@ -211,7 +210,8 @@ requirements and complete the applicable reviews before starting a build.
 build does not require the Inno Setup check or starter-data confirmations.
 Installer builds require the environment, application settings, licensing and
 starter-data reviews. The section reports success or failure, and a successful
-build displays its output path. Old outputs can remain after a failure; use the
+build displays its output path and archive result. Archive errors are reported
+separately from installer success. Old outputs can remain after a failure; use the
 current build result and output message to identify the new artifact.
 
 ## Build outputs

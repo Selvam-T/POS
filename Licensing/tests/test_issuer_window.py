@@ -13,6 +13,8 @@ from PyQt5.QtWidgets import QApplication, QPushButton
 
 from components import issuer_window as gui
 import issuer
+from modules.licensing.activation_dialog import ActivationDialog
+from modules.licensing.machine_id import MachineIdResult, Status
 
 MACHINE = 'SPOS1-UUID-' + 'A' * 64
 
@@ -30,6 +32,26 @@ class GuiTests(unittest.TestCase):
         issuer.provision(self.private, self.public, 'test-passphrase-only')
         self.window = gui.IssuerWindow()
         self.addCleanup(self.window.close)
+
+    def test_activation_copy_can_be_pasted_and_issued(self):
+        dialog = ActivationDialog({}, license_path=self.root / 'installed.lic',
+                                  machine_id_factory=lambda: MachineIdResult(Status.OK, MACHINE))
+        self.addCleanup(dialog.close)
+        dialog.copy_request()
+        self.window.machine.paste()
+        self.assertEqual(self.window.machine.text(), MACHINE)
+        self.window.customer.setText('Example Customer')
+        self.window.registry.setText(str(self.root / 'registry.db'))
+        self.window.private.setText(str(self.private))
+        with patch.object(issuer, 'ISSUED_LICENSES', self.root), \
+             patch.object(self.window, '_password', return_value='test-passphrase-only'), \
+             patch.object(gui.QMessageBox, 'information') as information, \
+             patch.object(gui.QMessageBox, 'warning') as warning:
+            self.window.issue_license()
+            warning.assert_not_called()
+            information.assert_called_once()
+        license_file = next(self.root.glob('*.lic'))
+        self.assertEqual(json.loads(license_file.read_text(encoding='utf-8'))['machine_id'], MACHINE)
 
     def test_trial_issue_includes_selected_utc_date_and_automatic_key_id(self):
         self.window.customer.setText('Test Shop')
@@ -149,9 +171,10 @@ class GuiTests(unittest.TestCase):
         with patch.object(gui.prepare_public_key, 'TRUSTED_KEYS_PATH', trusted), \
              patch.object(self.window, '_password', return_value='test-passphrase-only'), \
              patch.object(gui.QMessageBox, 'question', return_value=gui.QMessageBox.No), \
-             patch.object(gui.QMessageBox, 'information'):
+             patch.object(gui.QMessageBox, 'information') as information:
             self.window.prepare_trusted_key()
             self.assertTrue(self.window.apply_key_action.isEnabled())
+            self.assertEqual(self.window.prepare_result.property('statusState'), 'valid')
             self.assertIn('old', self.window.prepare_result.text())
             self.window.apply_trusted_key()
             self.assertIn('old-key', trusted.read_text(encoding='utf-8'))
@@ -160,6 +183,17 @@ class GuiTests(unittest.TestCase):
             _, _, keys = gui.prepare_public_key.read_trusted_keys(trusted)
             self.assertEqual(keys, {issuer.key_id_for_public_key(self.public.read_bytes()): self.public.read_bytes().hex()})
             self.assertFalse(self.window.apply_key_action.isEnabled())
+            self.assertIn('Development', information.call_args.args[2])
+            self.assertNotIn('reach customers', information.call_args.args[2])
+
+    def test_prepare_key_failure_displays_error_status(self):
+        self.window.prepare_public.setText(str(self.public))
+        self.window.prepare_private.setText(str(self.private))
+        with patch.object(self.window, '_password', return_value='wrong-password'), \
+             patch.object(gui.QMessageBox, 'warning'):
+            self.window.prepare_trusted_key()
+        self.assertEqual(self.window.prepare_result.property('statusState'), 'error')
+        self.assertFalse(self.window.apply_key_action.isEnabled())
 
     def test_selected_profile_automatically_populates_key_paths(self):
         profile = {'PRODUCTION_PUBLIC_KEY': self.public, 'PRODUCTION_PRIVATE_KEY': self.private,

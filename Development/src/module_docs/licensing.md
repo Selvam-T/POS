@@ -102,7 +102,7 @@ An ID difference does not prove dishonesty: motherboard or virtual-machine chang
 
 ## Activation dialog and storage
 
-`Development/src/modules/licensing/activation_dialog.py` displays the machine ID and lets the customer copy an activation request and select a `.lic` file. The customer sends the request to the developer, receives a signed license, and selects that file in the dialog. Validation and storage failures are displayed as errors. A successful import closes the dialog without a success message.
+`Development/src/modules/licensing/activation_dialog.py` displays the machine ID and lets the customer copy the complete ID and select a `.lic` file. The customer sends the ID to the developer, receives a signed license, and selects that file in the dialog. Validation and storage failures are displayed as errors. A successful import closes the dialog without a success message.
 
 The issuer's `Licensing/Issued_licenses/` contains developer-side copies of issued licenses. The POS does not read that folder at startup. After import, the POS reads the separately stored `license/license.lic` on its own machine; this license file is not embedded in the executable. The application build contains the trusted public verification key, while the developer retains the private signing key. Deleting an issuer copy does not delete the installed license, and deleting the installed license does not delete the issuer copy.
 

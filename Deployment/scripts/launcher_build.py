@@ -92,6 +92,7 @@ class LauncherBuild:
         self._development_build = self.loaded_values['PRODUCTION_MODE'] is False
         self._building = True
         self.build_heading.setText('5. Review and build executable')
+        self._set_stage_badge(5, 'running', 'Build in progress')
         self.build_output.clear()
         # Prevent edits while subprocesses are consuming the reviewed inputs.
         self._locked_sections = [frame for frame in self.findChildren(QFrame, 'section') if frame is not self.build_output.parentWidget()]
@@ -121,15 +122,13 @@ class LauncherBuild:
         self._read_build_output()
         if code != 0 or status != QProcess.NormalExit:
             self.build_output.append(f'{self._active_build_stage.capitalize()} build failed (exit {code}). Remaining steps were skipped.')
-            self.build_heading.setText('5. Review and build executable — <span style="color: #b91c1c;">Failed</span>')
-            self._finish_build()
+            self._build_failed('Build failed')
         elif self._build_stages:
             try:
                 self._verify_archive_inputs()
             except (OSError, ValueError, SyntaxError) as exc:
                 self.build_output.append('Installer step skipped: ' + str(exc))
-                self.build_heading.setText('5. Review and build executable — <span style="color: #b91c1c;">Failed</span>')
-                self._finish_build()
+                self._build_failed('Installer step skipped')
                 return
             self.build_output.append('Executable build completed. Starting installer step.')
             self._start_next_build_stage()
@@ -148,6 +147,7 @@ class LauncherBuild:
                                 '\n\nConfiguration unchanged; no new archive created.')
                     message += f'\nBuild history: {history}'
                 except (OSError, ValueError, SyntaxError, KeyError) as exc:
+                    self._set_stage_badge(5, 'attention', 'Archive needs attention')
                     message += f'\n\nArchive or build-history record could not be completed: {exc}'
                     self.build_output.append(message)
                     QMessageBox.warning(self, 'Installer succeeded; archive needs attention', message)
@@ -162,8 +162,12 @@ class LauncherBuild:
     def _build_error(self, error):
         if error == QProcess.FailedToStart and self._building:
             self.build_output.append('Could not start build: ' + self.build_process.errorString())
-            self.build_heading.setText('5. Review and build executable — <span style="color: #b91c1c;">Failed</span>')
-            self._finish_build()
+            self._build_failed('Build could not start')
+
+    def _build_failed(self, detail):
+        self.build_heading.setText('5. Review and build executable — <span style="color: #b91c1c;">Failed</span>')
+        self._set_stage_badge(5, 'failed', detail)
+        self._finish_build()
 
     def _verify_archive_inputs(self):
         if self._archive_inconsistent:
