@@ -6,7 +6,7 @@ from pathlib import Path
 from PyQt5.QtCore import QProcess, Qt, QTimer
 from PyQt5.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMessageBox,
                              QPushButton, QScrollArea, QTextEdit, QVBoxLayout, QWidget,
-                             QComboBox)
+                             QComboBox, QTabWidget)
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'Deployment' / 'scripts'))
@@ -14,6 +14,7 @@ from scripts import config_editor, environment_check, review_inputs
 from scripts.launcher_settings import LauncherSettings
 from scripts.launcher_review import LauncherReview
 from scripts.launcher_build import LauncherBuild
+from scripts.launcher_history import HistoryPage
 
 
 class BuildLauncher(LauncherSettings, LauncherReview, LauncherBuild, QWidget):
@@ -42,7 +43,10 @@ class BuildLauncher(LauncherSettings, LauncherReview, LauncherBuild, QWidget):
         content_layout = QVBoxLayout(content)
         content_layout.setSpacing(22)
         scroll.setWidget(content)
-        layout.addWidget(scroll)
+        tabs = QTabWidget()
+        tabs.setObjectName('launcherTabs')
+        tabs.addTab(scroll, 'Build')
+        layout.addWidget(tabs)
 
         environment = self._section(content_layout, '1. Build environment')
         self.environment_heading = environment.itemAt(0).widget()
@@ -126,6 +130,11 @@ class BuildLauncher(LauncherSettings, LauncherReview, LauncherBuild, QWidget):
         bottom.addWidget(close_button)
         content_layout.addLayout(bottom)
         content_layout.addStretch()
+
+        self.history_page = HistoryPage(self._root / 'Development/client_configs',
+                                        self.customer_id_field.text)
+        history_index = tabs.addTab(self.history_page, 'History')
+        tabs.currentChanged.connect(lambda index: self.history_page.refresh() if index == history_index else None)
 
         self.process = QProcess(self)
         self.process.setProcessChannelMode(QProcess.MergedChannels)

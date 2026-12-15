@@ -65,7 +65,7 @@ Client trust is configured in `Development/src/modules/licensing/trusted_keys.py
 ### Provisioning a production public key
 
 1. Generate a dedicated production key pair in the developer issuer, separate from all development keys. Protect and back up the encrypted private key and its passphrase separately.
-2. In **Prepare trusted key**, select **Production** to load its key paths, click **Verify key pair**, and enter the passphrase. Review the verified key ID and currently trusted IDs.
+2. In **Apply trusted key**, select **Production** to load its key paths, click **Verify key pair**, and enter the passphrase. Review the verified key ID and currently trusted IDs.
 3. Click **Apply trusted key** and confirm. The tool replaces the mapping in `trusted_keys.py` with the verified public key. Existing keys are removed from that source configuration, so licenses signed by them will not validate in a build using it. Build the customer application after applying the production key. Deploy only the public key in the client; never include the private key, passphrase, or registry.
 
 Prepare a key when configuring a test environment or changing the key trusted by a future build; it is not necessary for every license issued with the same key. Existing customer installations require a software update to trust a newly configured key. The separate `prepare_public_key.py` command-line interface can also verify a pair and print its public entry without modifying files.

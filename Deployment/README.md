@@ -207,7 +207,7 @@ does not validate a particular customer's license.
 
 If the keys do not match:
 
-1. Open `Licensing/issuer.py` and choose **Prepare Trusted Key**.
+1. Open `Licensing/issuer.py` and choose **Apply trusted key**.
 2. Select the appropriate production or development profile, then prepare and apply it.
 3. Return to the launcher and click **Recheck key**.
 
@@ -263,6 +263,12 @@ the new artifact. Use the launcher for recorded releases. The command-line
 batch files package artifacts without writing customer archives or history.
 
 ## Build outputs
+
+The launcher’s **History** tab reads the local Windows build records. It
+defaults to the Customer ID in **Build** and shows timestamps in Singapore
+time. **Builds** includes same-version rebuilds. **Version changes** shows
+the baseline and each recorded version change. Select a row to open its
+build record or linked configuration archive.
 
 | Location | Contents |
 |---|---|

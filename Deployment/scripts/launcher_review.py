@@ -21,7 +21,7 @@ class LauncherReview:
         self.key_result.setWordWrap(True)
         self.key_result.setTextInteractionFlags(Qt.TextSelectableByMouse)
         section.addWidget(self.key_result)
-        self.key_guidance = QLabel('1. Open Licensing/issuer.py and select Prepare Trusted Key.\n2. Prepare and apply the production key.\n3. Recheck the key before building.')
+        self.key_guidance = QLabel('1. Open Licensing/issuer.py and select Apply trusted key.\n2. Prepare and apply the production key.\n3. Recheck the key before building.')
         self.key_guidance.setObjectName('helper')
         self.key_guidance.setWordWrap(True)
         self.key_guidance.setContentsMargins(0, 12, 0, 0)
@@ -166,7 +166,7 @@ class LauncherReview:
                 widget.setVisible(production)
             self.license_confirm.setText('I have reviewed the trusted key and license status for this customer.' if production else
                                          'I have reviewed the development key for this development build.')
-            self.key_guidance.setText(f'1. Open Licensing/issuer.py and select Prepare Trusted Key.\n2. Prepare and apply the {expected_profile} key.\n3. Recheck the key before building.')
+            self.key_guidance.setText(f'1. Open Licensing/issuer.py and select Apply trusted key.\n2. Prepare and apply the {expected_profile} key.\n3. Recheck the key before building.')
             ids, self._key_ok, detail = review_inputs.licensing(self._root, expected_profile)
             expected = review_inputs.expected_key_id(self._root, expected_profile)
             profile = review_inputs.trusted_key_profile(self._root)

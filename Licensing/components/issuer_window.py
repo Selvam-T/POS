@@ -83,7 +83,7 @@ class IssuerWindow(QWidget):
         navigation.setSpacing(6)
 
         self.key_button = QPushButton('Generate key pair')
-        self.prepare_button = QPushButton('Prepare trusted key')
+        self.prepare_button = QPushButton('Apply trusted key')
         self.issue_button = QPushButton('Issue license')
         self.verify_button = QPushButton('Check license')
         for button in (self.key_button, self.prepare_button):
@@ -207,7 +207,10 @@ class IssuerWindow(QWidget):
         card, layout = self._create_card()
         title = QLabel('Prepare Trusted Public Key')
         title.setObjectName('pageTitle')
-        note = QLabel('Verify the matching key pair, review the key ID, then apply it to the POS source before building.')
+        note = QLabel(
+            '<b>Development</b> is for local testing.<b> Production</b> is for customer builds.<br>'
+            'Verify the key pair before applying to <code>trusted_keys.py</code>.'
+        )
         note.setObjectName('helperText')
         note.setWordWrap(True)
         layout.addWidget(title)
@@ -300,7 +303,7 @@ class IssuerWindow(QWidget):
             QMessageBox.warning(self, 'Key preparation failed',
                                 'Check the key files, passphrase and trusted-key configuration.')
             return
-        self._prepared_key = (original, key_id, public_hex, tuple(current))
+        self._prepared_key = (original, key_id, public_hex)
         self._set_status_banner(self.prepare_result,
                                 f'Verified key ID: {key_id}\nPublic key: {public_hex}\n'
                                 f'Current key IDs: {", ".join(current) if current else "none"}', 'valid')
@@ -309,15 +312,20 @@ class IssuerWindow(QWidget):
     def apply_trusted_key(self):
         if self._prepared_key is None:
             return
-        original, key_id, public_hex, current = self._prepared_key
+        original, key_id, public_hex = self._prepared_key
         profile = self.profile_selection.currentText()
-        message = (f'Apply key ID {key_id}?\n\nThis replaces all current trusted keys '
-                   f'({", ".join(current) if current else "none"}). Licenses signed by '
-                   'other keys will no longer be accepted by builds using this configuration.')
-        if profile == 'Development':
-            message += '\n\nUse the production key before building for customers.'
+        message = (f'Apply the {profile} key?\n\n'
+                   'This will replace the existing trusted key in _PUBLIC_KEYS_HEX in trusted_keys.py.')
         if QMessageBox.question(self, 'Apply trusted key', message,
                                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            try:
+                _, _, current = prepare_public_key.read_trusted_keys(prepare_public_key.TRUSTED_KEYS_PATH)
+            except (OSError, ValueError, TypeError, SyntaxError):
+                current_message = 'The current trusted key IDs could not be read.'
+            else:
+                current_message = f'Current trusted key IDs: {", ".join(current) if current else "none"}'
+            self._set_status_banner(self.prepare_result,
+                                    f'The existing trusted key was not replaced.\n{current_message}', 'info')
             return
         try:
             prepare_public_key.replace_trusted_keys(prepare_public_key.TRUSTED_KEYS_PATH,
@@ -327,13 +335,15 @@ class IssuerWindow(QWidget):
             QMessageBox.warning(self, 'Could not apply trusted key', str(exc))
             return
         self._clear_prepared_key()
+        result_message = (f'{escape(profile)} key applied.<br><br>'
+                          f'_PUBLIC_KEYS_HEX in trusted_keys.py now contains the {escape(profile)} public key.<br>'
+                          f'Trusted key ID: {escape(key_id)}')
         if profile == 'Development':
-            result_message = ('The POS source configuration now trusts the key selected for Development. '
-                              'Restart the source application to use it; rebuild any packaged development executable.')
+            result_message += ('<br>Restart the source app to use this key.<br><br>'
+                               '<b>Note: Apply the Production key before building an installer for a customer machine.</b>')
         else:
-            result_message = ('The POS source configuration now trusts the key selected for Production. '
-                              'Build the customer application to include it.')
-        QMessageBox.information(self, 'Trusted key applied', result_message)
+            result_message += '<br><br>Build the customer installer to bundle this key.'
+        self._set_status_banner(self.prepare_result, result_message, 'valid')
 
     def _issue_page(self):
         page = QWidget()
@@ -642,7 +652,7 @@ class IssuerWindow(QWidget):
                 try:
                     with public.open('rb') as stream:
                         key_id = issuer.key_id_for_public_key(stream.read(33))
-                    message += f'\nPublic key ID: {key_id}\n\nVerify the pair in Prepare trusted key.'
+                    message += f'\nPublic key ID: {key_id}\n\nVerify the pair in Apply trusted key.'
                 except (OSError, ValueError):
                     message += '\n\nPublic key could not be read as a valid Ed25519 key.'
         self.key_status.setText(message)

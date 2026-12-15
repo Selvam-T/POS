@@ -452,6 +452,16 @@ class BuildLauncherTests(unittest.TestCase):
                 self.assertEqual(metadata['build_id'], release['build_id'])
                 self.assertNotIn('version_change_reason', metadata)
                 self.assertEqual(config.read_bytes(), saved)
+                window.history_page.refresh()
+                self.assertEqual(window.history_page.customer.currentData(), 'ANU001')
+                self.assertEqual(window.history_page.table.rowCount(), 3)
+                window.history_page.table.selectRow(0)
+                self.assertTrue(window.history_page.open_record.isEnabled())
+                self.assertTrue(window.history_page.open_archive.isEnabled())
+                window.history_page.view.setCurrentIndex(1)
+                self.assertEqual(window.history_page.table.rowCount(), 2)
+                self.assertEqual(window.history_page.table.item(0, 2).text(), '1.0.10')
+                self.assertEqual(window.history_page.table.item(0, 4).text(), 'Fixed café receipt search')
                 window.close()
 
     def test_installer_downgrade_is_blocked_before_any_confirmation(self):

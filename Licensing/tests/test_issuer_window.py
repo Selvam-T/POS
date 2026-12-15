@@ -170,7 +170,7 @@ class GuiTests(unittest.TestCase):
         self.window.prepare_private.setText(str(self.private))
         with patch.object(gui.prepare_public_key, 'TRUSTED_KEYS_PATH', trusted), \
              patch.object(self.window, '_password', return_value='test-passphrase-only'), \
-             patch.object(gui.QMessageBox, 'question', return_value=gui.QMessageBox.No), \
+             patch.object(gui.QMessageBox, 'question', return_value=gui.QMessageBox.No) as question, \
              patch.object(gui.QMessageBox, 'information') as information:
             self.window.prepare_trusted_key()
             self.assertTrue(self.window.apply_key_action.isEnabled())
@@ -178,13 +178,19 @@ class GuiTests(unittest.TestCase):
             self.assertIn('old', self.window.prepare_result.text())
             self.window.apply_trusted_key()
             self.assertIn('old-key', trusted.read_text(encoding='utf-8'))
-            with patch.object(gui.QMessageBox, 'question', return_value=gui.QMessageBox.Yes):
-                self.window.apply_trusted_key()
+            self.assertIn('Apply the Development key?', question.call_args.args[2])
+            self.assertIn('_PUBLIC_KEYS_HEX in trusted_keys.py', question.call_args.args[2])
+            self.assertEqual(self.window.prepare_result.property('statusState'), 'info')
+            self.assertIn('Current trusted key IDs: old', self.window.prepare_result.text())
+            question.return_value = gui.QMessageBox.Yes
+            self.window.apply_trusted_key()
             _, _, keys = gui.prepare_public_key.read_trusted_keys(trusted)
             self.assertEqual(keys, {issuer.key_id_for_public_key(self.public.read_bytes()): self.public.read_bytes().hex()})
             self.assertFalse(self.window.apply_key_action.isEnabled())
-            self.assertIn('Development', information.call_args.args[2])
-            self.assertNotIn('reach customers', information.call_args.args[2])
+            self.assertEqual(self.window.prepare_result.property('statusState'), 'valid')
+            self.assertIn('Development key applied', self.window.prepare_result.text())
+            self.assertIn('Apply the Production key', self.window.prepare_result.text())
+            information.assert_not_called()
 
     def test_prepare_key_failure_displays_error_status(self):
         self.window.prepare_public.setText(str(self.public))

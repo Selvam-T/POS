@@ -27,34 +27,34 @@ def _history_paths(directory):
             if path.match('build_*.json') or path.match('*_build.json'))
 
 
-def windows_build_versions(directory, identifier):
-    """Return this customer's latest and highest recorded Windows versions."""
-    directory = Path(directory)
-    identifier = archive_names.customer_id(identifier)
-    latest = None
-    highest = None
-    for path in _history_paths(directory):
+def windows_build_records(directory, identifier=None):
+    """Read successful Windows builds in chronological order."""
+    identifier = archive_names.customer_id(identifier) if identifier is not None else None
+    records = []
+    for path in _history_paths(Path(directory)):
         try:
             data = json.loads(path.read_text(encoding='utf-8'))
             if data.get('platform', WINDOWS_PLATFORM) != WINDOWS_PLATFORM:
                 continue
-            if archive_names.customer_id(data['customer_id']) != identifier:
+            customer = archive_names.customer_id(data['customer_id'])
+            if identifier is not None and customer != identifier:
                 continue
             if data['installer_status'] != 'succeeded':
                 continue
-            version = data['app_version']
-            parts = parse_version(version)
-            if highest is None or parts > highest[0]:
-                highest = (parts, version)
+            parse_version(data['app_version'])
             built_at = datetime.fromisoformat(data['built_at'])
             if built_at.utcoffset() is None:
                 raise ValueError('build timestamp has no timezone')
-            order = (built_at, path.name)
-            if latest is None or order > latest[0]:
-                latest = (order, version)
+            records.append((built_at, path, data))
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
             raise ValueError(f'Cannot read build history {path.name}: {exc}') from exc
-    return (latest[1], highest[1]) if latest is not None else (None, None)
+    return sorted(records, key=lambda record: (record[0], record[1].name))
+
+
+def windows_build_versions(directory, identifier):
+    """Return this customer's latest and highest recorded Windows versions."""
+    versions = [data['app_version'] for _, _, data in windows_build_records(directory, identifier)]
+    return (versions[-1], max(versions, key=parse_version)) if versions else (None, None)
 
 
 def validate_release_version(version, previous, minimum, note):

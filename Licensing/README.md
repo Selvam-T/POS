@@ -10,7 +10,7 @@ private keys, and registry do not belong in a customer installation.
 | File or folder | Purpose |
 | --- | --- |
 | `issuer.py` | Starts the issuer window without arguments; also provides command-line key generation, issuance, export, and verification. |
-| `components/issuer_window.py` | Implements the **Generate key pair**, **Prepare trusted key**, **Issue license**, and **Check license** screens. It is launched by `issuer.py`. |
+| `components/issuer_window.py` | Implements the **Generate key pair**, **Apply trusted key**, **Issue license**, and **Check license** screens. It is launched by `issuer.py`. |
 | `components/issuer_style.qss` | Styles the issuer window; it is loaded by `issuer_window.py`. |
 | `keys/development/` | Development public and private key pair. |
 | `keys/production/` | Production public and private key pair. |
@@ -116,14 +116,16 @@ environment. Install the dependencies in `Development/requirements.txt` first.
    passphrase of at least 12 characters. The window creates the pair in
    `Licensing/keys/development/` or `Licensing/keys/production/`. The tab shows
    existing files and the public key ID; generation is disabled if either key
-   file exists. Verify the pair in **Prepare trusted key**. It does not
+   file exists. Verify the pair in **Apply trusted key**. It does not
    overwrite existing keys. Preserve the pair; do not generate one per customer.
 
-2. **Prepare the trusted key.** In **Prepare trusted key**, select **Development** or **Production** to load its key paths, click **Verify key pair**, and enter the
+2. **Prepare the trusted key.** In **Apply trusted key**, select **Development** or **Production** to load its key paths, click **Verify key pair**, and enter the
    passphrase. Review the displayed key ID and existing trusted key IDs, then
    click **Apply trusted key** and confirm. This replaces the trusted-key
    mapping in `Development/src/modules/licensing/trusted_keys.py` with the
-   selected public key. The private key and passphrase are not written there.
+   selected public key. The tab’s information card shows which profile was
+   applied. If you select **No**, the card shows the trusted key IDs still in
+   use.
 
    Changing the selection alone does not change the trusted key:
    verify and apply it.
@@ -164,7 +166,7 @@ environment. Install the dependencies in `Development/requirements.txt` first.
 existing license by ID. Run `issuer.py --help` for the available commands and
 `issuer.py <command> --help` for their options. `prepare_public_key.py` can also
 be run from the command line to print the verified public entry; the issuer's
-**Prepare trusted key** tab provides the review and apply workflow.
+**Apply trusted key** tab provides the review and apply workflow.
 
 For the license format, activation workflow, registry recovery, and replacement
 requests, see [licensing.md](../Development/src/module_docs/licensing.md).
