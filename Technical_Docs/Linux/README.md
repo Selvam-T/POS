@@ -116,10 +116,11 @@ explains why environments should be recreated rather than copied.
 
 Before launching:
 
-- Restore a development database under `Development/db/<DATABASE_FILENAME>` and
-  required runtime JSON/ads under `Development/runtime_data/`. They and local
-  `.lic` files are ignored by Git; a clone does not contain them. Use disposable
-  development data rather than a live customer's database.
+- Restore a development database under `Development/db/<DATABASE_FILENAME>`.
+  Databases and local `.lic` files are ignored by Git; use the
+  [private export guide](../../Gitignored_Files_Backup/README.md) to transfer them.
+  Committed runtime JSON/ads under `Development/runtime_data/` come from Git.
+  Use disposable development data rather than a live customer's database.
 - Arrange the signed DEMO license and matching trusted public key as above.
 - Review hardware settings in [config.py](../../Development/src/config.py).
   For local UI work, use `PRINTER_OVERRIDE=False`, `CASH_DRAWER_OVERRIDE=False`,

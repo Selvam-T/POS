@@ -26,14 +26,11 @@
 /Development/client_configs/*
 !/Development/client_configs/.gitkeep
 !/Development/client_configs/README.md
-/Development/runtime_data/*
-!/Development/runtime_data/.gitkeep
-!/Development/runtime_data/json/
-!/Development/runtime_data/ads/
-/Development/runtime_data/json/*
-!/Development/runtime_data/json/.gitkeep
-/Development/runtime_data/ads/*
-!/Development/runtime_data/ads/.gitkeep
+# Development/runtime_data JSON and ads are approved for Git tracking.
+
+# Private export contents stay local; retain the output-directory skeleton.
+/Gitignored_Files_Backup/exports/*
+!/Gitignored_Files_Backup/exports/.gitkeep
 
 # Keep Production folder placeholders; ignore generated contents.
 /Production/build/*

@@ -42,10 +42,11 @@ issuance history unless restored from backup.
 
 ## Backup attention
 
-**No separate backup has been recorded or verified for this project.** The files
-in the project folder are working copies, and Git does not back up the ignored
-licensing files. Arrange a secure backup outside the project and confirm that
-it can be restored.
+The [private export tool](../Gitignored_Files_Backup/README.md) collects the key
+pairs, registry databases, issued licenses, client archives, and local passphrase
+file if present. Its fixed local export is overwritten on each successful run.
+Copy it to secure external storage and verify restoration; a local export alone
+does not establish an external backup. The export is not encrypted.
 
 Back up:
 
@@ -59,12 +60,12 @@ Back up:
 
 Also back up customer databases and runtime data as appropriate. Losing the
 production private key or its passphrase prevents issuing further licenses with
-that key. Review and update this section when a backup has been established.
+that key. Keep an independently secured copy of the passphrases as well.
 
 ## Moving to another developer computer
 
 For the project-wide minimum POS inputs, optional private data, and files that
-can be regenerated, see the [new-machine private data checklist](../Technical_Docs/Setup_and_Maintenance/Private_Data_and_New_Machine.md).
+can be regenerated, see the [backup and new-machine guide](../Gitignored_Files_Backup/README.md#restore-on-another-machine).
 
 GitHub does not contain the following ignored local files. Keep secure backups
 and restore the files you need after cloning the repository:
@@ -84,9 +85,11 @@ and restore the files you need after cloning the repository:
   machine ID. An unexpired demo license is not machine-bound.
 
 Other ignored local project data includes `Development/db/`,
-`Development/runtime_data/`, `Development/backups/`, and `Development/live_logs/`.
-Back up the databases, runtime data, and backups you need separately; logs are
-optional for troubleshooting. Copy SQLite databases safely, including committed
+`Development/backups/`, and `Development/live_logs/`. The repository's
+`Development/runtime_data/` JSON and ads are approved for Git tracking; commit
+their changes before relying on a new clone. Customer-installed runtime data
+still needs its own backup. Retain chosen historical backups separately; logs
+are optional for troubleshooting. Copy SQLite databases safely, including committed
 WAL data, using a SQLite-aware backup or after all connections are closed.
 Local `.env` files and credential or token files are also ignored if used; move
 only those needed, using appropriate security. `.venv/` is ignored and should be

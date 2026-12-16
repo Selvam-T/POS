@@ -12,7 +12,8 @@ A Point of Sale (POS) application built with PyQt5 and SQLite. It features a pre
 - System architecture and workflows: `Technical_Docs/Architecture/System Documentation.md`
 - Technical overview: `Technical_Docs/Architecture/POS_Technical_Overview.md`
 - Verified development environment: `Technical_Docs/Environment/Python Environment.md`
-- Private files to restore on a new machine: [Private data checklist](Technical_Docs/Setup_and_Maintenance/Private_Data_and_New_Machine.md)
+- Private file backup, new-machine restoration, and Git maintenance: [Gitignored files backup](Gitignored_Files_Backup/README.md)
+- Ubuntu/Windows VM workflow: [VM development guide](Technical_Docs/Virtual_Machines/POS_Development_VM_Guide.html)
 - Linux execution limits and development setup: [Technical_Docs/Linux/README.md](Technical_Docs/Linux/README.md)
 - Business requirements: `Technical_Docs/Requirements/Business Requirements V.1.md`
 - UI prototypes and references: `Technical_Docs/UI/`

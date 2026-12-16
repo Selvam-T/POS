@@ -22,7 +22,7 @@ Read this file before changing the POS project on another machine. Update it whe
 - Ubuntu prerequisites are `python3.12-venv` and `libxcb-xinerama0`. The latter provides `libxcb-xinerama.so.0`, required by Qt's XCB platform plugin.
 - Initial Ubuntu startup aborted because `libxcb-xinerama.so.0` was missing. The package is now installed, and the user reported reaching login. Full application and hardware testing has not been completed.
 - No application source or `Development/src/config.py` changes were needed for this environment setup.
-- Follow [Python Environment.md](../Environment/Python%20Environment.md) for canonical Ubuntu and Windows setup instructions. The [VM guide](../Setup_and_Maintenance/POS_Development_VM_Guide.html) describes the workflow across both guests.
+- Follow [Python Environment.md](../Environment/Python%20Environment.md) for canonical Ubuntu and Windows setup instructions. The [VM guide](../Virtual_Machines/POS_Development_VM_Guide.html) describes the workflow across both guests.
 
 ## Ubuntu verification and launch — November 13, 2026
 

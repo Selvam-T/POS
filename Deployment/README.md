@@ -79,8 +79,10 @@ locations. If it is installed elsewhere, set the `ISCC_EXE` environment
 variable to its full path before opening the launcher.
 
 Prepare the intended starter database in `Development/db/` and starter runtime
-files in `Development/runtime_data/`. These are local data and may need to be
-restored separately on a new build computer. Keep the intended development and
+files in `Development/runtime_data/`. Restore the ignored database on a new build
+computer using the [private export](../Gitignored_Files_Backup/README.md); the
+committed runtime JSON/ads come from Git. Review both before packaging customer
+starter data. Keep the intended development and
 production public-key files available under `Licensing/keys/`. See the
 [Licensing guide](../Licensing/README.md) for key and registry handling.
 
@@ -286,7 +288,8 @@ build record or linked configuration archive.
 The executable package contains the application, Python dependencies, UI and
 assets. The installer also stages the starter database, runtime data and user
 guide. The issuer, private key, registry and issued license are not included.
-Generated build outputs and local data are excluded from Git. See
+Generated build outputs, databases, licenses, and signing keys are excluded from
+Git; approved starter JSON/ads in `Development/runtime_data/` are tracked. See
 [Production/README.md](../Production/README.md) for the production output folders
 and [licensing.md](../Development/src/module_docs/licensing.md) for activation
 and the installed license location.
