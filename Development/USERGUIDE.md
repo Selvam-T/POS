@@ -32,6 +32,10 @@ If a license is reported as not yet valid, check the computer's date and time.
 If the machine ID is unavailable, contact support; a demo license can still be
 imported. A new computer or hardware change may require a replacement license.
 
+Replacing an SSD or reinstalling Windows on the same physical computer normally
+keeps the same machine ID, because it comes from system firmware. Import your
+existing license first; contact support if the application reports a mismatch.
+
 If activation fails, note the message and provide it to support. Keep the POS
 database and other store data in place while support investigates.
 

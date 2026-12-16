@@ -7,7 +7,7 @@ if not exist "%BUILD_PYTHON%" (
 )
 "%BUILD_PYTHON%" -c "import PyQt5" >nul 2>&1
 if errorlevel 1 (
-  echo ERROR: PyQt5 is missing from .venv. Install Development\requirements.txt first.
+  echo ERROR: PyQt5 is missing from .venv. Install the repository-root requirements.txt first.
   exit /b 1
 )
 "%BUILD_PYTHON%" "%~dp0..\build_launcher.py"

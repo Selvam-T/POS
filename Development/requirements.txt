@@ -1,3 +1,5 @@
+# Application, licensing, and source-maintenance dependencies.
+# Full developer setup: python -m pip install -r requirements.txt (repository root).
 PyQt5>=5.15
 pynput>=1.7.6
 lxml>=4.9

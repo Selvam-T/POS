@@ -1,0 +1,12 @@
+# Full developer environment. Run from the repository root:
+#   python -m pip install -r requirements.txt
+# Application and build dependencies remain defined in their own manifests.
+-r Development/requirements.txt
+-r Deployment/requirements-build.txt
+
+# Automated tests used by Development and Database_admin.
+pytest>=8.0
+
+# Serial/USB experiments under Exploration (imports: serial and usb).
+pyserial>=3.5
+pyusb>=1.2

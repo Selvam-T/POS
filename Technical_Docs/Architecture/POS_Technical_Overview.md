@@ -15,10 +15,13 @@ database-schema reference; see `System Documentation.md` for those topics.
 | Source-development baseline | CPython 3.12.10, 64-bit |
 | Production distribution | PyInstaller bundle with its runtime included |
 
-`Development/requirements.txt` is the authoritative dependency manifest. It
-currently declares PyQt5, pynput, lxml, jsbeautifier, python-escpos, openpyxl,
-xlwt, qrcode, Pillow, and cryptography. Use `Python Environment.md` for the canonical
-environment setup, verification steps, and production-build cautions.
+The repository-root `requirements.txt` is the full developer installation entry
+point. It includes application/licensing dependencies from
+`Development/requirements.txt` and build tools from
+`Deployment/requirements-build.txt`, then adds pytest, pyserial, and pyusb for
+tests and Exploration tools. Database_admin operational scripts need no external
+packages. See the [environment guide](../Environment/Python%20Environment.md#dependency-files)
+for setup and platform prerequisites.
 
 ## Source Layout
 

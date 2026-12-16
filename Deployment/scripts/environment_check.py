@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import build_installer
 
 ROOT = Path(__file__).resolve().parents[2]
-REQUIREMENTS = ('Development/requirements.txt', 'Deployment/requirements-build.txt')
+REQUIREMENTS = ('requirements.txt', 'Development/requirements.txt', 'Deployment/requirements-build.txt')
 ASSETS = (
     ('Application entry point', 'Development/src/main.py', 'file'),
     ('Configuration', 'Development/src/config.py', 'file'),
@@ -40,24 +40,37 @@ def probe_python(python, requirements):
     """Inspect the project interpreter and declared versions without installing."""
     program = r'''
 import importlib.metadata as metadata, json, sys
+from pathlib import Path
 from pip._vendor.packaging.requirements import Requirement
 issues = []
-for path in sys.argv[1:]:
-    with open(path, encoding='utf-8-sig') as f:
+seen = set()
+def requirement_lines(path):
+    path = Path(path).resolve()
+    if path in seen:
+        return
+    seen.add(path)
+    with path.open(encoding='utf-8-sig') as f:
         for raw in f:
             line = raw.strip()
             if not line or line.startswith('#'):
                 continue
-            req = Requirement(line)
-            if req.marker and not req.marker.evaluate():
+            # Project manifests use package specifiers and relative -r includes.
+            if line.startswith('-r '):
+                yield from requirement_lines(path.parent / line[3:].strip())
                 continue
-            try:
-                version = metadata.version(req.name)
-            except metadata.PackageNotFoundError:
-                issues.append(f'{req.name}: not installed')
-                continue
-            if req.specifier and not req.specifier.contains(version, prereleases=True):
-                issues.append(f'{req.name}: {version} does not satisfy {req.specifier}')
+            yield line
+for path in sys.argv[1:]:
+    for line in requirement_lines(path):
+        req = Requirement(line)
+        if req.marker and not req.marker.evaluate():
+            continue
+        try:
+            version = metadata.version(req.name)
+        except metadata.PackageNotFoundError:
+            issues.append(f'{req.name}: not installed')
+            continue
+        if req.specifier and not req.specifier.contains(version, prereleases=True):
+            issues.append(f'{req.name}: {version} does not satisfy {req.specifier}')
 print(json.dumps({'version': list(sys.version_info[:3]), 'prefix': sys.prefix, 'issues': issues}))
 '''
     result = subprocess.run([str(python), '-c', program, *map(str, requirements)],
@@ -76,7 +89,7 @@ def check_environment(root=ROOT, *, platform=None, compiler_finder=None, python_
     requirements = [root / item for item in REQUIREMENTS]
     missing_files = [str(path) for path in requirements if not path.is_file()]
     results.append(Check('Requirements files', not missing_files,
-                         'Both requirements files found' if not missing_files else 'Missing: ' + ', '.join(missing_files)))
+                         'Root and included requirements files found' if not missing_files else 'Missing: ' + ', '.join(missing_files)))
     if not python.is_file():
         results.append(Check('Project Python', False, f'Not found: {python}'))
         results.append(Check('Dependencies', False, 'Project Python is unavailable'))

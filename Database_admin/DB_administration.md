@@ -55,6 +55,18 @@ The `data` subfolders have distinct purposes:
 - `reports` contains generated validation summaries and rejected-row reports.
 - `reference` contains human-maintained spreadsheets and reference lists; administration scripts do not import these files automatically.
 
+## Dependencies
+
+The operational scripts use Python's standard library; no separate
+Database_admin requirements file is needed. For the full developer environment,
+including pytest used by the admin tests, run from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+See the [dependency arrangement](../Technical_Docs/Environment/Python%20Environment.md#dependency-files).
+
 ## Configuration
 
 Database settings live in:

@@ -63,6 +63,9 @@ that key. Review and update this section when a backup has been established.
 
 ## Moving to another developer computer
 
+For the project-wide minimum POS inputs, optional private data, and files that
+can be regenerated, see the [new-machine private data checklist](../Technical_Docs/Setup_and_Maintenance/Private_Data_and_New_Machine.md).
+
 GitHub does not contain the following ignored local files. Keep secure backups
 and restore the files you need after cloning the repository:
 
@@ -103,8 +106,16 @@ not required. Use a different pair for testing.
 
 ## Workflow
 
+For customer machine binding, SelvamPOS hashes the firmware system UUID, or a
+motherboard serial fallback. It does not use an SSD or Windows installation ID.
+A second Windows installation on another SSD in the same physical PC normally
+accepts the existing license when its recorded identifier is unchanged. See
+[UUID/SMBIOS and license reuse](../Development/src/module_docs/licensing.md#uuid-and-smbios)
+before issuing a replacement after a hardware or OS change.
+
 Run commands from the repository root in Windows PowerShell using the project
-environment. Install the dependencies in `Development/requirements.txt` first.
+environment. Install the repository-root `requirements.txt` for full developer
+setup; licensing packages are supplied by its Development include.
 
 1. **Generate a key pair.** Run the issuer:
 

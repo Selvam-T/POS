@@ -129,6 +129,25 @@ class BuildLauncherTests(unittest.TestCase):
                     start.assert_not_called()
                 window.close()
 
+    def test_install_dependencies_uses_root_requirements(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for relative in build_launcher.environment_check.REQUIREMENTS:
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            python = root / 'python.exe'
+            python.touch()
+            with patch.object(build_launcher, 'ROOT', root), \
+                 patch.object(build_launcher.environment_check, 'project_python', return_value=python), \
+                 patch.object(build_launcher.environment_check, 'check_environment', return_value=[]):
+                window = build_launcher.BuildLauncher()
+                self.addCleanup(window.close)
+                with patch.object(window.process, 'start') as start:
+                    window.install_dependencies()
+                    start.assert_called_once_with(str(python),
+                                                  ['-m', 'pip', 'install', '-r', str(root / 'requirements.txt')])
+
     def test_static_qr_selector_follows_mode(self):
         with patch.object(build_launcher.environment_check, 'check_environment', return_value=[]):
             window = build_launcher.BuildLauncher()

@@ -168,12 +168,17 @@ CREATE TABLE Product_list (
 
 ## Quick Start
 
+The repository-root `requirements.txt` includes application and build requirements
+plus pytest, pyserial, and pyusb. All install into the same root `.venv`; the
+requirements file location does not determine the environment location. See the
+[dependency arrangement](../Technical_Docs/Environment/Python%20Environment.md#dependency-files).
+
 Installation commands start at the repository root (`POS_dev`).
 
 ### Prerequisites
 - Windows development baseline: CPython 3.12.10 (64-bit)
 - SQLite database at `Development/db/Anumani.db` (from the repository root)
-- All Python dependencies, including `openpyxl` and `xlwt`, are declared in `Development/requirements.txt`.
+- Use the root `requirements.txt` for full developer setup. Application dependencies remain in `Development/requirements.txt`.
 
 ### Installation (Windows)
 
@@ -185,7 +190,7 @@ Installation commands start at the repository root (`POS_dev`).
 
 2. **Install dependencies:**
    ```powershell
-   python -m pip install -r Development\requirements.txt
+   python -m pip install -r requirements.txt
    python --version
    ```
 
@@ -211,7 +216,7 @@ python dev_tools/manual_tests/scanner_check.py
 
 2. **Install dependencies:**
    ```bash
-   pip install -r Development/requirements.txt
+   python -m pip install -r requirements.txt
    ```
 
 3. **Run the application:**
@@ -368,8 +373,8 @@ A small formatter script keeps Qt Designer XML and stylesheets tidy:
 Run from the project root:
 
 ```cmd
-pip install -r ../requirements.txt
-python dev_tools\maintenance\format_assets.py
+python -m pip install -r requirements.txt
+python Development/src/dev_tools/maintenance/format_assets.py
 ```
 
 Notes:
@@ -424,7 +429,7 @@ See src/module_docs/scanner_input_infocus.md for details, debug flags, and optio
 
 ## Dependencies
 
-See `requirements.txt` for full list. Main dependencies:
+See `../requirements.txt` for full developer setup and this folder's `requirements.txt` for application packages. Main application dependencies:
 - PyQt5 - GUI framework
 - sqlite3 - Database (built-in with Python)
 - pynput - Barcode scanner keyboard listener

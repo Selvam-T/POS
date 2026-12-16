@@ -12,6 +12,8 @@ A Point of Sale (POS) application built with PyQt5 and SQLite. It features a pre
 - System architecture and workflows: `Technical_Docs/Architecture/System Documentation.md`
 - Technical overview: `Technical_Docs/Architecture/POS_Technical_Overview.md`
 - Verified development environment: `Technical_Docs/Environment/Python Environment.md`
+- Private files to restore on a new machine: [Private data checklist](Technical_Docs/Setup_and_Maintenance/Private_Data_and_New_Machine.md)
+- Linux execution limits and development setup: [Technical_Docs/Linux/README.md](Technical_Docs/Linux/README.md)
 - Business requirements: `Technical_Docs/Requirements/Business Requirements V.1.md`
 - UI prototypes and references: `Technical_Docs/UI/`
 - Codex handoff: [CODEX_HANDOFF.md](Technical_Docs/Codex/CODEX_HANDOFF.md)
@@ -170,10 +172,15 @@ CREATE TABLE Product_list (
 
 ## Quick Start
 
+The repository-root `requirements.txt` includes application and build requirements
+plus pytest, pyserial, and pyusb. All install into the same root `.venv`; the
+requirements file location does not determine the environment location. See the
+[dependency arrangement](Technical_Docs/Environment/Python%20Environment.md#dependency-files).
+
 ### Prerequisites
 - Windows development baseline: CPython 3.12.10 (64-bit)
 - SQLite database at `../db/Anumani.db`
-- All Python dependencies, including `openpyxl` and `xlwt`, are declared in `Development/requirements.txt`.
+- Use the root `requirements.txt` for full developer setup. Application dependencies remain in `Development/requirements.txt`.
 
 ### Installation (Windows)
 
@@ -185,7 +192,7 @@ CREATE TABLE Product_list (
 
 2. **Install dependencies:**
    ```powershell
-   python -m pip install -r Development\requirements.txt
+   python -m pip install -r requirements.txt
    python --version
    ```
 
@@ -211,7 +218,7 @@ python dev_tools/manual_tests/scanner_check.py
 
 2. **Install dependencies:**
    ```bash
-   pip install -r Development/requirements.txt
+   python -m pip install -r requirements.txt
    ```
 
 3. **Run the application:**
@@ -350,8 +357,8 @@ A small formatter script keeps Qt Designer XML and stylesheets tidy:
 Run from the project root:
 
 ```cmd
-pip install -r ../requirements.txt
-python tools\format_assets.py
+python -m pip install -r requirements.txt
+python Development/src/dev_tools/maintenance/format_assets.py
 ```
 
 Notes:
@@ -406,7 +413,7 @@ See `Development/src/module_docs/scanner_input_infocus.md` for details, debug fl
 
 ## Dependencies
 
-See `Development/requirements.txt` for full list. Main dependencies:
+See the root `requirements.txt` for full developer setup and `Development/requirements.txt` for application packages. Main application dependencies:
 - PyQt5 - GUI framework
 - sqlite3 - Database (built-in with Python)
 - pynput - Barcode scanner keyboard listener

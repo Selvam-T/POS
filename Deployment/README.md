@@ -61,13 +61,18 @@ the dependencies if they are not already present:
 ```powershell
 py -3.12 --version
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r Development\requirements.txt -r Deployment\requirements-build.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
 Check that the Python version is 3.12.10 before creating `.venv`. The launcher
 needs `.venv` and PyQt5 to open. Once it opens, its **Install dependencies**
 button can install the requirements into that environment. Package access is
 needed for installation.
+
+The root requirements file is the full developer entry point. Application and
+build package lists remain separate; Database_admin has no separate requirements
+file because its operational scripts use the standard library. See the
+[dependency arrangement](../Technical_Docs/Environment/Python%20Environment.md#dependency-files).
 
 The compiler check searches for `ISCC.exe` on PATH and in common Inno Setup
 locations. If it is installed elsewhere, set the `ISCC_EXE` environment
@@ -102,13 +107,14 @@ badge reports the last build's outcome and highlights archive errors separately.
 
 ## 1. Build environment
 
-The launcher checks Windows, the project `.venv` and Python version, both
-requirements files, installed dependencies, Inno Setup, and the application files
+The launcher checks Windows, the project `.venv` and Python version, the root and
+included requirements files, installed dependencies, Inno Setup, and the application files
 and assets needed for the build.
 
 - **Check environment** runs the checks again after correcting a problem.
-- **Install dependencies** installs `Development/requirements.txt` and
-  `Deployment/requirements-build.txt` into `.venv`; output appears in the window.
+- **Install dependencies** installs the root `requirements.txt` into `.venv`,
+  including its application/build manifests, pytest, pyserial, and pyusb; output
+  appears in the window.
   It is unavailable if project Python or a requirements file is missing.
 - Inno Setup is needed for an installer. The executable-only action does not
   require the Inno Setup check to pass.

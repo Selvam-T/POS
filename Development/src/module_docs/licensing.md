@@ -8,7 +8,40 @@ Developer approval is the manual decision to issue a license after reviewing the
 
 ## Machine ID
 
+### UUID and SMBIOS
+
+A **UUID (Universally Unique Identifier)** is a 128-bit identifier, commonly
+written as 32 hexadecimal digits and four hyphens (36 characters in total), for
+example `550e8400-e29b-41d4-a716-446655440000`. UUID schemes allow identifiers to
+be generated without a central registration authority. See [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562.html).
+
+For SelvamPOS, the relevant UUID is the computer's **SMBIOS (System Management
+BIOS) system UUID**. On a physical PC, this is normally provided by the
+manufacturer through system firmware, in the **Type 1 System Information**
+structure. Windows exposes it as `Win32_ComputerSystemProduct.UUID`.
+It is a system identifier, not the SSD serial number or a Windows installation
+ID. See [Microsoft's UUID property documentation](https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-computersystemproduct#properties).
+
+The firmware value normally survives formatting/replacing an SSD or reinstalling
+Windows. It is useful for machine-bound licensing, but should not be described
+as permanently hardcoded, tamper-proof, or guaranteed unique: firmware servicing,
+motherboard replacement, manufacturer defaults, and VM configuration/cloning can
+change or duplicate identifiers. A VM exposes its virtual hardware identity,
+which may differ from the physical host's identity.
+
+### From firmware identifier to SelvamPOS machine ID
+
 `Development/src/modules/licensing/machine_id.py` queries Windows CIM for the system UUID, falling back to the motherboard serial number if the UUID is unavailable or a placeholder. If neither is usable, it returns an error. A query failure is reported separately and does not silently switch sources.
+
+SelvamPOS reads an existing identifier; it does not create a new random UUID on
+each installation. It uses one source, not a combination of disk, network, and
+Windows account details:
+
+```text
+Firmware system UUID (preferred) or motherboard serial number (fallback)
+    -> normalize -> add SelvamPOS/version/source prefix -> SHA-256
+    -> SPOS1-UUID-<digest> or SPOS1-BOARD-<digest>
+```
 
 The format is `SPOS1-<source>-<digest>`: `SPOS1` is version 1, the source is `UUID` or `BOARD`, and the digest is the uppercase SHA-256 hash of UTF-8 `SelvamPOS|machine-id|1|<source>|<normalized identifier>`. Whitespace is trimmed and collapsed, letters uppercased, and UUIDs canonicalized. Raw hardware identifiers are not included.
 
@@ -19,6 +52,23 @@ SPOS1-UUID-E6C735F38B833E61AFE90DDEE3A45271C7780BDBAB3C1BA969A74B85D3F99FBE
 ```
 
 Here, `UUID` means the system UUID was used; the last 64 characters are its derived digest. A machine ID is sensitive activation information. Hardware identifiers can change or be duplicated, particularly in cloned virtual machines, and a hardware change can require license reissue.
+
+### SSD, Windows reinstall, and license reuse
+
+| Change | Expected effect under the current implementation |
+| --- | --- |
+| Format/replace the SSD, or reinstall Windows on the same physical PC | Normally the same machine ID when the firmware identifier is unchanged. |
+| Boot a second Windows installation from another internal SSD in the same PC | Normally the same machine ID; the SSD and Windows installation are not inputs. |
+| Replace the motherboard, service/reprogram firmware identity, or move to another PC | The identifier may change; compare it before deciding whether to reissue the license. |
+| Run Windows inside a new or recreated VM | The virtual UUID may differ from the host or previous VM; compare IDs. Cloned VMs can also share IDs. |
+
+After reinstalling Windows or POS, import the existing signed `.lic` file first.
+Its local copy may be missing even though the hardware ID is unchanged. If the
+license is valid, unexpired where applicable, and trusted by that POS build, no
+replacement is needed solely because the SSD or Windows installation changed.
+For an ID mismatch, review the original signed ID and its `UUID`/`BOARD` source
+before issuing a replacement. Validation recalculates the source recorded in the
+license, rather than switching to whichever source is currently preferred.
 
 ## License format and validation
 

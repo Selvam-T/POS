@@ -1,6 +1,23 @@
 # Workspace runtime data: keep the folder skeleton, never the local contents.
+/Database_admin/data/*
+!/Database_admin/data/.gitkeep
+!/Database_admin/data/imports/
+!/Database_admin/data/reference/
+!/Database_admin/data/reports/
+/Database_admin/data/imports/*
+!/Database_admin/data/imports/.gitkeep
+/Database_admin/data/reference/*
+!/Database_admin/data/reference/.gitkeep
+/Database_admin/data/reports/*
+!/Database_admin/data/reports/.gitkeep
+!/Database_admin/data/reports/validation_reports/
+/Database_admin/data/reports/validation_reports/*
+!/Database_admin/data/reports/validation_reports/.gitkeep
+
 /Development/db/*
 !/Development/db/.gitkeep
+/Development/license/*
+!/Development/license/.gitkeep
 /Development/live_logs/*
 !/Development/live_logs/.gitkeep
 /Development/backups/*
@@ -35,29 +52,80 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.hypothesis/
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+*.egg-info/
+.eggs/
+.ipynb_checkpoints/
 .venv/
 
+# Local databases and backups, wherever they are created.
+*.db
+*.db3
+*.sqlite
+*.sqlite3
+*.bak
+*.backup
 # SQLite transient files (including outside the standard runtime directories)
 *-wal
 *-shm
 *-journal
+
+# Generated diagnostics and database exports; retain the scripts themselves.
+/Development/src/dev_tools/diagnostics/product_cache_snapshot*.csv
+/Development/src/dev_tools/database/query_all_tables_in_db.txt
 
 # Local experiments and credentials
 # License files and private-key material must not enter Git.
 *.lic
 *.pem
 *.key
+*.p12
+*.pfx
+*.p8
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+id_ecdsa
+.ssh/
+.aws/
+/Licensing/Issued_licenses/*
+!/Licensing/Issued_licenses/.gitkeep
+/Licensing/keys/*
+!/Licensing/keys/.gitkeep
+!/Licensing/keys/development/
+!/Licensing/keys/production/
+/Licensing/keys/development/*
+!/Licensing/keys/development/.gitkeep
+/Licensing/keys/production/*
+!/Licensing/keys/production/.gitkeep
 /Licensing/*.bin
-/Licensing/keys/**/*.bin
-/Licensing/keys/passphrases.local.md
-/Licensing/*.db
+passphrases.local.*
+secrets.local.*
 /Exploration/QR_announce_test/
 /Exploration/Printer/*.exe
-**/token.json
-**/credentials.json
+*token*.json
+*credentials*.json
 .env
 .env.*
 !.env.example
 !.env.sample
 !.env.template
 *.log
+
+# OS/editor temporary files, not application inputs.
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.tmp
+*.temp
+*.swp
+*.swo
+*~

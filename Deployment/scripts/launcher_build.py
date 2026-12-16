@@ -275,8 +275,7 @@ class LauncherBuild:
         self.check_button.setEnabled(False)
         self.install_button.setEnabled(False)
         self.process.setWorkingDirectory(str(self._root))
-        self.process.start(str(python), ['-m', 'pip', 'install', '-r', str(self._root / environment_check.REQUIREMENTS[0]),
-                                        '-r', str(self._root / environment_check.REQUIREMENTS[1])])
+        self.process.start(str(python), ['-m', 'pip', 'install', '-r', str(self._root / 'requirements.txt')])
         self._update_build_actions()
 
     def _read_install_output(self):

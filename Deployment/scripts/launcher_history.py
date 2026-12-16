@@ -61,7 +61,7 @@ class HistoryPage(QWidget):
         self.table.verticalHeader().hide()
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
         self.table.horizontalHeader().setStretchLastSection(True)
-        for column, width in enumerate((142, 85, 72, 163)):
+        for column, width in enumerate((138, 110, 72, 140)):
             self.table.setColumnWidth(column, width)
         layout.addWidget(self.table)
 
@@ -112,6 +112,11 @@ class HistoryPage(QWidget):
             'Built (SGT)', 'Customer ID', 'Version',
             'Previous version' if changes else 'Installer', 'Reason or note',
         ])
+        header = self.table.horizontalHeader()
+        for column in range(header.count() - 1):
+            header.resizeSection(column, max(header.sectionSize(column), header.sectionSizeHint(column)))
+        last_column = header.count() - 1
+        header.resizeSection(last_column, header.sectionSizeHint(last_column))
         selected = self.customer.currentData()
         previous_by_customer = {}
         rows = []

@@ -7,9 +7,38 @@ The application uses PyQt5 and SQLite. The project source relies on f-string syn
 
 The production application is distributed as a PyInstaller bundle. Its runtime is part of the deployed application folder, so installing or changing Python on a development machine does not affect an already deployed client installation.
 
+## Dependency files
+
+Run `python -m pip install -r requirements.txt` from the repository root for the
+complete developer environment. The root file includes the two existing package
+lists and adds test/exploration dependencies; versions are not duplicated.
+
+| File | Contents |
+|---|---|
+| `requirements.txt` at the repository root | Includes both manifests below; adds `pytest` for tests, `pyserial` (`serial` imports), and `pyusb` (`usb` imports) for Exploration tools. |
+| `Development/requirements.txt` | Application, licensing, and source-maintenance packages such as PyQt5, cryptography, lxml, and jsbeautifier. |
+| `Deployment/requirements-build.txt` | Pinned PyInstaller and build hooks. |
+
+Database_admin's operational scripts use the standard library, so its empty
+requirements file has been removed. Its pytest-based tests use the root setup.
+Licensing uses the packages already listed under Development. The root file is
+for developer machines; customer EXE installations include their own runtime.
+
+All packages install into the interpreter used by `python -m pip`. Requirements
+files do not have to live beside `.venv`. Keep one environment per checkout/OS.
+For application-only work, installing `Development/requirements.txt` remains an
+alternative, but it does not supply pytest or all exploration/build tools.
+
+Python package installation does not install Inno Setup, Linux desktop libraries,
+USB backends/drivers, or device permissions. Configure those separately as needed.
+The manifests use minimum versions except for the pinned build tools; this is not
+a complete lock of every installed dependency. See pip's [requirements includes](https://pip.pypa.io/en/stable/reference/requirements-file-format/#referring-to-other-requirements-files).
+
 ## Ubuntu VM setup
 
 Use Ubuntu for primary development and Windows for target-platform UI checks, hardware integration testing and Windows release builds. Each VM must have its own `.venv` at the repository root; do not copy an environment between operating systems.
+
+For current license and activation requirements, see [Running and developing SelvamPOS on Linux](../Linux/README.md). Source execution still requires a valid license; a signed, unexpired DEMO license supports Linux development without a Windows machine ID.
 
 The following commands assume Ubuntu's Python 3.12 is installed. Install the Ubuntu system prerequisites first:
 
@@ -27,7 +56,7 @@ For a new checkout without an existing `.venv`, create and activate the environm
 cd /home/sthiagar/Desktop/Projects/POS_Dev
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r Development/requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 Adjust the repository path if the checkout is elsewhere. Verify the environment:
@@ -84,7 +113,7 @@ From the repository root, create a clean virtual environment and install the dec
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r Development\requirements.txt
+python -m pip install -r requirements.txt
 python --version
 python -m pip check
 ```

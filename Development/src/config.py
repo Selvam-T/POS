@@ -23,7 +23,7 @@ PRODUCTION_MODE = True
 PRINTER_OVERRIDE = None
 CASH_DRAWER_OVERRIDE = None
 # None follows the mode; alternatives are 'off', 'same_screen' and 'second_screen'.
-CUSTOMER_DISPLAY_MODE_OVERRIDE = None
+CUSTOMER_DISPLAY_MODE_OVERRIDE = 'second_screen'
 VEG_KG_MANUAL_GRAMS_FALLBACK = True
 BARCODE_SCANNER_TRACE_ENABLED = False
 
@@ -38,7 +38,7 @@ CUSTOMER_SCREEN_INDEX = 1
 CUSTOMER_SCREEN_WIDTH = 1280
 CUSTOMER_SCREEN_HEIGHT = 800
 # When True, the QR image in src/assets/images is displayed instead of a generated QR.
-CUSTOMER_DISPLAY_USE_STATIC_QR_IMAGE = True
+CUSTOMER_DISPLAY_USE_STATIC_QR_IMAGE = False
 CUSTOMER_DISPLAY_QR_IMAGE_FILENAME = 'AnumaniQR.png'
 
 # PayNow recipient and payment details: verify these belong to the client.

@@ -122,7 +122,7 @@ def build(development=False):
     missing = [name for name in DEPENDENCIES if importlib.util.find_spec(name) is None]
     if missing:
         raise ValueError('Missing dependencies: ' + ', '.join(missing) +
-                         '. Install Development/requirements.txt and Deployment/requirements-build.txt.')
+                         '. Install the repository-root requirements.txt into the project .venv.')
 
     # Generate before PyInstaller; exceptions prevent packaging stale metadata.
     version = generate(config, GENERATED)
