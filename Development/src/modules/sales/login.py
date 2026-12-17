@@ -3,7 +3,7 @@ from PyQt5 import uic
 from PyQt5.QtCore import Qt, QObject, QEvent
 from PyQt5.QtGui import QPixmap
 from PyQt5.QtWidgets import QDialog, QLineEdit, QComboBox, QLabel, QPushButton, QApplication
-from config import COMPANY_NAME, DIALOG_RATIOS, LOGIN_BACKGROUND, QSS_DIR, UI_DIR
+from config import APP_VERSION, COMPANY_NAME, DEVELOPER_NAME, DIALOG_RATIOS, LOGIN_BACKGROUND, QSS_DIR, UI_DIR
 from modules.runtime.paths import load_stylesheet
 
 UI_PATH = os.path.join(UI_DIR, "login.ui")
@@ -90,6 +90,7 @@ def launch_login_dialog(parent=None, *, return_user: bool = False):
     dlg = uic.loadUi(UI_PATH, parent)
     dlg.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
     dlg.customTitle.setText(COMPANY_NAME)
+    dlg.loginVersionLabel.setText(f"{DEVELOPER_NAME} v{APP_VERSION}")
     try:
         dlg.setStyleSheet(load_stylesheet(QSS_PATH))
     except Exception:

@@ -85,7 +85,13 @@ state and the visible active state.
 
 ## Export Behavior
 
-The Export button writes a UTF-8 text copy of the current error log.
+`live_logs/error.log` is the working log. SelvamPOS appends errors to it as
+they occur, and the footer uses it to update the **Error Log!** indicator.
+
+**Export** saves a timestamped UTF-8 text snapshot of the working log in
+`~/POS_Exports/Error_Log`. Use the snapshot to keep or share the errors
+captured at that moment for troubleshooting. Later errors go into the
+working log, and saved snapshots remain available after you click **Clear**.
 
 Export folder:
 

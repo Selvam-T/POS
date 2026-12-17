@@ -88,9 +88,9 @@ QPushButton#action:pressed:enabled, QPushButton#buildAction:pressed:enabled { ba
 QPushButton#utility { background: #f1f5f9; color: #334155; border-color: #cbd5e1; font-weight: normal; }
 QPushButton#utility:hover { background: #e2e8f0; }
 QPushButton#utility:pressed { background: #cbd5e1; }
-QPushButton#closeButton { background: #64748b; color: #ffffff; border-color: #64748b; font-weight: 600; }
-QPushButton#closeButton:hover { background: #526175; }
-QPushButton#closeButton:pressed { background: #3f4d60; }
+QPushButton#closeButton { background: #8b5a3c; color: #ffffff; border-color: #8b5a3c; font-weight: 600; }
+QPushButton#closeButton:hover { background: #74482f; }
+QPushButton#closeButton:pressed { background: #5e3925; }
 QPushButton#buildPrimary { background: #2454a6; color: #ffffff; border-color: #2454a6; font-weight: bold; }
 QPushButton#buildPrimary:hover:enabled { background: #3066bc; }
 QPushButton#buildPrimary:pressed:enabled { background: #193e80; }

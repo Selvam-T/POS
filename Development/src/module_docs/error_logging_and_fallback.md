@@ -32,8 +32,10 @@ The main window footer watches `live_logs/error.log` through
 - Export writes a UTF-8 `.txt` copy to `~/POS_Exports/Error_Log`.
 - Clear truncates `live_logs/error.log` without deleting the file.
 
-See `module_docs/status_footer.md` for full footer behavior and QSS state
-details.
+See [Export Behavior](status_footer.md#export-behavior) for the difference
+between the live log and saved snapshots, and the
+[status footer guide](status_footer.md) for the full footer behavior and QSS
+state details.
 
 ### Sales table infrastructure failures
 

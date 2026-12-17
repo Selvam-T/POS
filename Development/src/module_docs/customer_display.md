@@ -13,7 +13,7 @@ MainWindow integration complete in `main.py`.
 
 ## Configuration
 
-Configured in `config.py` through `CUSTOMER_DISPLAY_MODE_OVERRIDE`:
+Set `CUSTOMER_DISPLAY_MODE` in `config.py` to choose how the customer display opens.
 
 | Value | Behavior |
 |---|---|
@@ -27,11 +27,10 @@ in development to exercise a physical customer monitor, or `'off'` in production
 to disable the customer display. Restart the application after changes. Invalid
 mode values produce a configuration error.
 
-`CUSTOMER_DISPLAY_MODE` holds the effective mode. The enabled, test,
-fullscreen, and auto-detect values used by application modules are calculated
-automatically from it. Change `CUSTOMER_DISPLAY_MODE_OVERRIDE`, not those
-calculated values. This also applies to a fresh installation. Auto-detect is
-enabled only for `second_screen`.
+`RESOLVED_CUSTOMER_DISPLAY_MODE` holds the effective mode. SelvamPOS uses it
+to calculate whether the display is enabled, uses the cashier's screen,
+opens fullscreen, or detects a connected monitor automatically. Auto-detect
+is enabled only for `second_screen`.
 
 Other settings remain independent: `CUSTOMER_SCREEN_INDEX`,
 `CUSTOMER_SCREEN_WIDTH`, `CUSTOMER_SCREEN_HEIGHT`, `CUSTOMER_DISPLAY_IDLE_TIMEOUT`,

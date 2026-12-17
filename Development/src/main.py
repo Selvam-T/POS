@@ -103,6 +103,7 @@ class MainLoader(QMainWindow):
         self.dialog_wrapper = DialogWrapper(self)
         main_ui = os.path.join(UI_DIR, 'main_window.ui')
         uic.loadUi(main_ui, self)
+        self.setWindowTitle(f"{self.windowTitle()} v{config.APP_VERSION}")
         self.receipt_context = {
             'active_receipt_id': None,
             'source': 'ACTIVE_SALE',

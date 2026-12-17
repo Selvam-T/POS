@@ -31,9 +31,9 @@ class LauncherSettings:
         groups = (
             ('', ('PRODUCTION_MODE', 'CUSTOMER_ID')),
             ('Application', ('DEVELOPER_NAME', 'COMPANY_NAME', 'ADDRESS_LINE_1', 'ADDRESS_LINE_2', 'DATABASE_FILENAME', 'LOGIN_LOGO_FILENAME')),
-            ('Printer', ('PRINTER_OVERRIDE', 'PRINTER_IP', 'PC_IP', 'SUBNET_MASK', 'PRINTER_PORT')),
-            ('Cash drawer', ('CASH_DRAWER_OVERRIDE', 'CASH_DRAWER_PIN', 'CASH_DRAWER_TIMEOUT')),
-            ('Customer display', ('CUSTOMER_DISPLAY_MODE_OVERRIDE', 'CUSTOMER_SCREEN_INDEX', 'CUSTOMER_SCREEN_WIDTH', 'CUSTOMER_SCREEN_HEIGHT')),
+            ('Printer', ('PRINTER_ENABLED', 'PRINTER_IP', 'PC_IP', 'SUBNET_MASK', 'PRINTER_PORT')),
+            ('Cash drawer', ('CASH_DRAWER_ENABLED', 'CASH_DRAWER_PIN', 'CASH_DRAWER_TIMEOUT')),
+            ('Customer display', ('CUSTOMER_DISPLAY_MODE', 'CUSTOMER_SCREEN_INDEX', 'CUSTOMER_SCREEN_WIDTH', 'CUSTOMER_SCREEN_HEIGHT')),
             ('Diagnostics', ('BARCODE_SCANNER_TRACE_ENABLED',)),
             ('Weigh Scale', ('VEG_KG_MANUAL_GRAMS_FALLBACK',)),
             ('Static PAYNOW QR for Customer Display', ('CUSTOMER_DISPLAY_USE_STATIC_QR_IMAGE', 'CUSTOMER_DISPLAY_QR_IMAGE_FILENAME')),
@@ -102,7 +102,10 @@ class LauncherSettings:
                                'display': (None, 'off', 'same_screen', 'second_screen'),
                                'proxy': ('UEN', 'MOBILE')}[kind]
                     for choice in choices:
-                        widget.addItem('Automatic' if choice is None else str(choice), choice)
+                        label = 'Automatic' if choice is None else str(choice)
+                        if kind == 'display':
+                            label = label.capitalize()
+                        widget.addItem(label, choice)
                     index = widget.findData(value)
                     if index < 0:
                         widget.addItem('Invalid existing value: ' + str(value), value)

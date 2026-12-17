@@ -123,8 +123,8 @@ Before launching:
   Use disposable development data rather than a live customer's database.
 - Arrange the signed DEMO license and matching trusted public key as above.
 - Review hardware settings in [config.py](../../Development/src/config.py).
-  For local UI work, use `PRINTER_OVERRIDE=False`, `CASH_DRAWER_OVERRIDE=False`,
-  and `CUSTOMER_DISPLAY_MODE_OVERRIDE='same_screen'` to avoid sending commands
+  For local UI work, use `PRINTER_ENABLED=False`, `CASH_DRAWER_ENABLED=False`,
+  and `CUSTOMER_DISPLAY_MODE='same_screen'` to avoid sending commands
   to production hardware. These are settings to review, not changes made by
   this guide. `same_screen` means separate cashier and customer windows on one
   monitor. Use `'second_screen'` to exercise an available second monitor.

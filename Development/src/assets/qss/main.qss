@@ -154,6 +154,11 @@ QDialog#loginDialog QLabel#customTitle {
     font-weight: 700;
 }
 
+QDialog#loginDialog QLabel#loginVersionLabel {
+    color: #ffffff;
+    font-size: 13px;
+}
+
 QDialog#loginDialog QPushButton#customCloseBtn {
     color: #ffffff;
     background: transparent;
@@ -217,7 +222,7 @@ QComboBox::drop-down {
 }
 
 QPushButton#loginForgetBtn {
-    color: #1b5e20;
+    color: #0543ae;
     background: transparent;
     border: none;
     font-size: 20px;
@@ -225,7 +230,7 @@ QPushButton#loginForgetBtn {
 }
 
 QPushButton#loginForgetBtn:hover {
-    color: #2b8f32;
+    color: #284a81; 
     text-decoration: underline;
 }
 

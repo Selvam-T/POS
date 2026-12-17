@@ -189,9 +189,10 @@ After recording a baseline of `1.0.1`, the same Customer ID offers **Rebuild**
 
 ## 3. Devices, diagnostics and payments
 
-- **Printer, cash drawer and customer display** settings support overrides.
-  `Automatic` follows Production Mode. Choose `True` to enable the printer
-  or cash drawer or `False` to disable it.
+- **Printer Enabled**, **Cash Drawer Enabled**, and **Customer Display Mode**
+  follow Production Mode when set to **Automatic**. Choose `True` to enable
+  the printer or cash drawer or `False` to disable it. Choose a display mode
+  to use it in either Production or Development mode.
 - **Diagnostics** includes barcode scanner trace.
 - **Weigh Scale** includes manual-weight fallback.
 - **Static PAYNOW QR for Customer Display** lets you enable a static image and

@@ -57,6 +57,23 @@ class ConfigEditorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Customer ID'):
             config_editor.validate(values, self.root)
 
+    def test_legacy_device_settings_can_be_read_and_saved(self):
+        legacy = self.original.replace(b'CUSTOMER_DISPLAY_MODE', b'CUSTOMER_DISPLAY_MODE_OVERRIDE')
+        legacy = legacy.replace(b'RESOLVED_CUSTOMER_DISPLAY_MODE_OVERRIDE', b'CUSTOMER_DISPLAY_MODE')
+        legacy = legacy.replace(b'PRINTER_ENABLED', b'PRINTER_OVERRIDE')
+        legacy = legacy.replace(b'CASH_DRAWER_ENABLED', b'CASH_DRAWER_OVERRIDE')
+        self.path.write_bytes(legacy)
+        _, _, values = config_editor.read_config(self.path)
+        self.assertEqual(values, self.values)
+
+        changed = dict(values, PRINTER_ENABLED=None, CASH_DRAWER_ENABLED=False, CUSTOMER_DISPLAY_MODE='off')
+        updated = config_editor.apply_config(self.path, legacy, changed)
+        self.assertIn(b"PRINTER_OVERRIDE = None", updated)
+        self.assertIn(b"CASH_DRAWER_OVERRIDE = False", updated)
+        self.assertIn(b"CUSTOMER_DISPLAY_MODE_OVERRIDE = 'off'", updated)
+        self.assertIn(b"CUSTOMER_DISPLAY_MODE = (", updated)
+        self.assertEqual(config_editor.read_config(self.path)[2], changed)
+
     def test_stale_file_is_not_overwritten(self):
         self.path.write_bytes(self.original + b'\n# external edit\n')
         with self.assertRaisesRegex(ValueError, 'changed since'):

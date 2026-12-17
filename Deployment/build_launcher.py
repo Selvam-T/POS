@@ -3,7 +3,7 @@
 import sys
 from pathlib import Path
 
-from PyQt5.QtCore import QProcess, Qt, QTimer
+from PyQt5.QtCore import QEvent, QProcess, Qt, QTimer
 from PyQt5.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMessageBox,
                              QPushButton, QScrollArea, QTextEdit, QVBoxLayout, QWidget,
                              QComboBox, QTabWidget)
@@ -36,6 +36,7 @@ class BuildLauncher(LauncherSettings, LauncherReview, LauncherBuild, QWidget):
         title.setObjectName('title')
         layout.addWidget(title)
         scroll = QScrollArea()
+        self._build_scroll = scroll
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
         content = QWidget()
@@ -84,6 +85,8 @@ class BuildLauncher(LauncherSettings, LauncherReview, LauncherBuild, QWidget):
         self._configuration_section(content_layout)
         self._licensing_section(content_layout)
         self._starter_section(content_layout)
+        for combo in content.findChildren(QComboBox):
+            combo.installEventFilter(self)
         section = self._section(content_layout, '6. Review and build')
         self.build_heading = section.itemAt(0).widget()
         self.build_guidance = QLabel('Complete the relevant checks and reviews before building.')
@@ -164,6 +167,13 @@ class BuildLauncher(LauncherSettings, LauncherReview, LauncherBuild, QWidget):
         self.review_timer.timeout.connect(self.refresh_review)
         self.review_timer.start()
 
+    def eventFilter(self, watched, event):
+        if (event.type() == QEvent.Wheel and isinstance(watched, QComboBox)
+                and not watched.view().isVisible()):
+            QApplication.sendEvent(self._build_scroll.verticalScrollBar(), event)
+            event.accept()
+            return True
+        return super().eventFilter(watched, event)
 
     @staticmethod
     def _section(parent, title):

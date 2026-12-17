@@ -19,8 +19,8 @@ else:
 FIELDS = {
     'APP_VERSION': 'str', 'CUSTOMER_ID': 'str', 'DEVELOPER_NAME': 'str', 'COMPANY_NAME': 'str',
     'ADDRESS_LINE_1': 'str', 'ADDRESS_LINE_2': 'str', 'DATABASE_FILENAME': 'str',
-    'LOGIN_LOGO_FILENAME': 'str', 'PRODUCTION_MODE': 'bool', 'PRINTER_OVERRIDE': 'optional_bool',
-    'CASH_DRAWER_OVERRIDE': 'optional_bool', 'CUSTOMER_DISPLAY_MODE_OVERRIDE': 'display',
+    'LOGIN_LOGO_FILENAME': 'str', 'PRODUCTION_MODE': 'bool', 'PRINTER_ENABLED': 'optional_bool',
+    'CASH_DRAWER_ENABLED': 'optional_bool', 'CUSTOMER_DISPLAY_MODE': 'display',
     'VEG_KG_MANUAL_GRAMS_FALLBACK': 'bool', 'BARCODE_SCANNER_TRACE_ENABLED': 'bool',
     'PRINTER_IP': 'str', 'PC_IP': 'str', 'SUBNET_MASK': 'str', 'PRINTER_PORT': 'int',
     'CASH_DRAWER_PIN': 'int', 'CASH_DRAWER_TIMEOUT': 'float', 'CUSTOMER_SCREEN_INDEX': 'int',
@@ -32,6 +32,12 @@ FIELDS = {
     'mcc': 'str', 'logo': 'str',
 }
 
+LEGACY_FIELD_NAMES = {
+    'PRINTER_OVERRIDE': 'PRINTER_ENABLED',
+    'CASH_DRAWER_OVERRIDE': 'CASH_DRAWER_ENABLED',
+    'CUSTOMER_DISPLAY_MODE_OVERRIDE': 'CUSTOMER_DISPLAY_MODE',
+}
+
 
 def read_config(path):
     data = Path(path).read_bytes()
@@ -39,7 +45,15 @@ def read_config(path):
     for node in ast.parse(data).body:
         if not isinstance(node, ast.Assign):
             continue
-        matches = [t.id for t in node.targets if isinstance(t, ast.Name) and t.id in FIELDS]
+        names = [t.id for t in node.targets if isinstance(t, ast.Name)]
+        # In older configs this assignment computes the mode from the editable override.
+        if names == ['CUSTOMER_DISPLAY_MODE'] and any(
+            isinstance(part, ast.Name) and part.id == 'CUSTOMER_DISPLAY_MODE_OVERRIDE'
+            for part in ast.walk(node.value)
+        ):
+            continue
+        matches = [LEGACY_FIELD_NAMES.get(name, name) for name in names
+                   if name in FIELDS or name in LEGACY_FIELD_NAMES]
         if not matches:
             continue
         if len(node.targets) != 1 or len(matches) != 1 or matches[0] in nodes:

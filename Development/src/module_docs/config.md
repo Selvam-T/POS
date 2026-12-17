@@ -67,15 +67,15 @@ These flags are grouped together in `config.py` so development and production be
 - Vegetable scale fallback:
   - `VEG_KG_MANUAL_GRAMS_FALLBACK`: Enables manual whole-gram entry for KG vegetables when scale hardware is unavailable.
 - Printer and cash drawer:
-  - `PRINTER_OVERRIDE`, `CASH_DRAWER_OVERRIDE`: `None` follows `PRODUCTION_MODE`; `True` enables the feature; `False` disables it independently. Other values are rejected.
+  - `PRINTER_ENABLED` and `CASH_DRAWER_ENABLED` accept `None` (Automatic), `True` (enabled), or `False` (disabled). Automatic follows `PRODUCTION_MODE`.
   - `ENABLE_PRINTER_PRINT`: Enables network printer output.
   - `ENABLE_CASH_DRAWER`: Enables cash drawer pulse after successful cash payment.
 - Customer display mode:
-  - `CUSTOMER_DISPLAY_MODE_OVERRIDE`: `None` defaults to `same_screen` in development and `second_screen` in production. Explicit `off`, `same_screen`, or `second_screen` overrides either environment. Other values are rejected.
+  - `CUSTOMER_DISPLAY_MODE` defaults to `same_screen` in development and `second_screen` in production when set to `None` (Automatic). Explicit `off`, `same_screen`, or `second_screen` applies in either mode.
   - `off`: no customer display window.
   - `same_screen`: two separate windows on the cashier monitor: the cashier POS window and a normal customer display window that can be moved and arranged.
   - `second_screen`: fullscreen on `CUSTOMER_SCREEN_INDEX`, with automatic monitor connection detection. Hidden when a second monitor or the configured screen is unavailable.
-  - `CUSTOMER_DISPLAY_MODE`: the effective mode. Application modules use `CUSTOMER_DISPLAY_ENABLED`, `CUSTOMER_DISPLAY_SAME_SCREEN`, `CUSTOMER_DISPLAY_FULLSCREEN`, and `CUSTOMER_DISPLAY_AUTO_DETECT`, which are calculated automatically from this mode. Change `CUSTOMER_DISPLAY_MODE_OVERRIDE`, not these calculated values. This applies to a fresh installation as well.
+  - `RESOLVED_CUSTOMER_DISPLAY_MODE` is the effective mode. SelvamPOS uses it to calculate `CUSTOMER_DISPLAY_ENABLED`, `CUSTOMER_DISPLAY_SAME_SCREEN`, `CUSTOMER_DISPLAY_FULLSCREEN`, and `CUSTOMER_DISPLAY_AUTO_DETECT`. Edit `CUSTOMER_DISPLAY_MODE` to configure these values.
 - Customer display QR rendering:
   - `CUSTOMER_DISPLAY_USE_STATIC_QR_IMAGE`: Uses a QR image from `assets/images` when enabled; otherwise uses generated PayNow QR rendering.
   - `CUSTOMER_DISPLAY_QR_IMAGE_FILENAME`: Static QR image file name, for example `AnumaniQR.png`. If the file is missing or invalid, the app logs the issue and falls back to generated QR rendering.

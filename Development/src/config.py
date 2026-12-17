@@ -7,7 +7,7 @@ import sys
 # Build and client configuration: review before creating a customer installer
 # -----------------------------------------------------------------------------
 # Release metadata and customer identity. APP_VERSION uses major.minor.patch.
-APP_VERSION = '1.0.2'
+APP_VERSION = '1.0.3'
 CUSTOMER_ID = 'ANU001'
 DEVELOPER_NAME = 'SelvamPOS'
 COMPANY_NAME = 'ANUMANI TRADING PTE LTD'
@@ -18,12 +18,12 @@ ADDRESS_LINE_2 = 'INDUS GARDEN SINGAPORE'
 DATABASE_FILENAME = 'Anumani.db'
 LOGIN_LOGO_FILENAME = 'anumani_logo.png'
 
-# Production mode sets hardware defaults. Overrides may be None, True or False.
+# None = Automatic (follows PRODUCTION_MODE).
 PRODUCTION_MODE = True
-PRINTER_OVERRIDE = None
-CASH_DRAWER_OVERRIDE = None
-# None follows the mode; alternatives are 'off', 'same_screen' and 'second_screen'.
-CUSTOMER_DISPLAY_MODE_OVERRIDE = 'second_screen'
+PRINTER_ENABLED = None
+CASH_DRAWER_ENABLED = None
+# Display choices: None (Automatic), 'off', 'same_screen', 'second_screen'.
+CUSTOMER_DISPLAY_MODE = None
 VEG_KG_MANUAL_GRAMS_FALLBACK = True
 BARCODE_SCANNER_TRACE_ENABLED = False
 
@@ -38,7 +38,7 @@ CUSTOMER_SCREEN_INDEX = 1
 CUSTOMER_SCREEN_WIDTH = 1280
 CUSTOMER_SCREEN_HEIGHT = 800
 # When True, the QR image in src/assets/images is displayed instead of a generated QR.
-CUSTOMER_DISPLAY_USE_STATIC_QR_IMAGE = False
+CUSTOMER_DISPLAY_USE_STATIC_QR_IMAGE = True
 CUSTOMER_DISPLAY_QR_IMAGE_FILENAME = 'AnumaniQR.png'
 
 # PayNow recipient and payment details: verify these belong to the client.
@@ -155,27 +155,27 @@ GREETING_SELECTED = 'Thanks for shopping with us!'
 
 # Resolve printer and drawer settings from the build configuration above.
 # None follows PRODUCTION_MODE; True or False overrides it.
-for _name in ('PRINTER_OVERRIDE', 'CASH_DRAWER_OVERRIDE'):
+for _name in ('PRINTER_ENABLED', 'CASH_DRAWER_ENABLED'):
     if globals()[_name] is not None and type(globals()[_name]) is not bool:
         raise ValueError(f'{_name} must be None, True, or False')
-ENABLE_PRINTER_PRINT = PRODUCTION_MODE if PRINTER_OVERRIDE is None else PRINTER_OVERRIDE
-ENABLE_CASH_DRAWER = PRODUCTION_MODE if CASH_DRAWER_OVERRIDE is None else CASH_DRAWER_OVERRIDE
+ENABLE_PRINTER_PRINT = PRODUCTION_MODE if PRINTER_ENABLED is None else PRINTER_ENABLED
+ENABLE_CASH_DRAWER = PRODUCTION_MODE if CASH_DRAWER_ENABLED is None else CASH_DRAWER_ENABLED
 
 # Resolve the customer display mode from the override and production mode.
 # None selects same_screen in development and second_screen in production.
-CUSTOMER_DISPLAY_MODE = (
+RESOLVED_CUSTOMER_DISPLAY_MODE = (
     ('second_screen' if PRODUCTION_MODE else 'same_screen')
-    if CUSTOMER_DISPLAY_MODE_OVERRIDE is None else CUSTOMER_DISPLAY_MODE_OVERRIDE
+    if CUSTOMER_DISPLAY_MODE is None else CUSTOMER_DISPLAY_MODE
 )
-if CUSTOMER_DISPLAY_MODE not in ('off', 'same_screen', 'second_screen'):
-    raise ValueError('CUSTOMER_DISPLAY_MODE_OVERRIDE must be None, off, same_screen, or second_screen')
+if RESOLVED_CUSTOMER_DISPLAY_MODE not in ('off', 'same_screen', 'second_screen'):
+    raise ValueError('CUSTOMER_DISPLAY_MODE must be None, off, same_screen, or second_screen')
 
 # Calculated from the display mode for use by application modules.
-# Change CUSTOMER_DISPLAY_MODE_OVERRIDE above, not these calculated values.
-CUSTOMER_DISPLAY_ENABLED = CUSTOMER_DISPLAY_MODE != 'off'
-CUSTOMER_DISPLAY_SAME_SCREEN = CUSTOMER_DISPLAY_MODE == 'same_screen'
-CUSTOMER_DISPLAY_FULLSCREEN = CUSTOMER_DISPLAY_MODE == 'second_screen'
-CUSTOMER_DISPLAY_AUTO_DETECT = CUSTOMER_DISPLAY_MODE == 'second_screen'
+# Edit CUSTOMER_DISPLAY_MODE to configure these derived values.
+CUSTOMER_DISPLAY_ENABLED = RESOLVED_CUSTOMER_DISPLAY_MODE != 'off'
+CUSTOMER_DISPLAY_SAME_SCREEN = RESOLVED_CUSTOMER_DISPLAY_MODE == 'same_screen'
+CUSTOMER_DISPLAY_FULLSCREEN = RESOLVED_CUSTOMER_DISPLAY_MODE == 'second_screen'
+CUSTOMER_DISPLAY_AUTO_DETECT = RESOLVED_CUSTOMER_DISPLAY_MODE == 'second_screen'
 
 # Scanner timing: fast-gap classification is separate from candidate expiry.
 SCANNER_KEY_INTERVAL_SECONDS = 0.05
