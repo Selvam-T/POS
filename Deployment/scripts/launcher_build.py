@@ -27,7 +27,8 @@ class LauncherBuild:
     def _build_requirements(self, action):
         reasons = []
         checks = self._environment_checks
-        relevant = [item for item in checks if not (action == 'exe' and item.name == 'Inno Setup')]
+        installer_only = {'Inno Setup', 'PDF dependencies', 'User guide'}
+        relevant = [item for item in checks if action != 'exe' or item.name not in installer_only]
         if not relevant or any(not item.ok for item in relevant):
             reasons.append('Resolve the applicable build environment checks.')
         version = None
@@ -275,7 +276,11 @@ class LauncherBuild:
         self.check_button.setEnabled(False)
         self.install_button.setEnabled(False)
         self.process.setWorkingDirectory(str(self._root))
-        self.process.start(str(python), ['-m', 'pip', 'install', '-r', str(self._root / 'requirements.txt')])
+        args = ['-m', 'pip', 'install', '-r', str(self._root / 'requirements.txt')]
+        guide = self._root / environment_check.GUIDE_REQUIREMENTS
+        if guide.is_file():
+            args.extend(['-r', str(guide)])
+        self.process.start(str(python), args)
         self._update_build_actions()
 
     def _read_install_output(self):

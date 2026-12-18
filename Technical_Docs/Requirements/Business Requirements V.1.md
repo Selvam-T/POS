@@ -12,6 +12,7 @@ Sections 2–4 preserve the original business requirements from 2 October 2025.
 See [Section 5 – How SelvamPOS has evolved](#5-how-selvampos-has-evolved)
 for changes to those requirements, features added later and items that still
 need confirmation before they can be treated as available.
+[Section 6](#6-proposed-product-improvements) records ideas for future releases.
 
 The POS system is intended to streamline sales transactions at a retail store.  
 The system will allow the cashier to scan items, accept different forms of payment, capture transaction details, and optionally print receipts.  
@@ -162,3 +163,28 @@ for the implementation.
 
 - **Stock control** — The current product table lacks the proposed stock quantity and minimum threshold fields. Confirm whether automatic stock tracking and low-stock alerts are still required.
 - **Digital weighing** — SelvamPOS supports sales by weight. Confirm the intended scale model and test automatic weight capture before relying on it at checkout.
+
+## 6. Proposed product improvements
+
+These proposals have no scheduled release date.
+
+### 6.1. Native Linux release
+
+Provide a Linux build that a store can install and run without a Windows
+environment or a Python source checkout. A cashier should be able to activate
+SelvamPOS, complete a sale, print a receipt and use the store's peripherals
+on a supported Linux distribution. Upgrades should preserve customer data.
+
+See [Linux build requirements](../Linux/README.md#6-future-linux-build)
+for the packaging, licensing and hardware work involved.
+
+### 6.2. Select menu features for each customer build
+
+Add a **Menu features** section to the [build launcher](../../Deployment/README.md).
+The developer selects which menu options appear in the application for that
+customer. This lets stores simplify the cashier's screen by hiding unused features.
+
+For example, clearing **Greeting** would remove its menu option from the
+customer's build. Selecting it again for a later build would restore the option.
+Save the selection with the customer's configuration so it can be reviewed
+and reused when rebuilding or upgrading.

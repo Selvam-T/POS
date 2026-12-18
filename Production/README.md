@@ -11,6 +11,12 @@ on their Windows computer.
 
 ## 1. Production folders
 
+Each installer build [regenerates the illustrated manual](../Deployment/README.md#refresh-the-illustrated-user-manual)
+at `Production/build/USERGUIDE.pdf` before compiling setup. A successful render
+replaces the previous PDF. Executable-only builds leave it unchanged.
+Setup installs only the illustrated PDF for customers. The Markdown source
+and individual screenshots stay on the developer computer.
+
 | Folder | Contents |
 |---|---|
 | `release/` | The versioned setup `.exe` to share with the customer. |
@@ -24,8 +30,11 @@ on a new checkout. Generated files stay on the build computer.
 
 1. Run `SelvamPOS-Setup-<APP_VERSION>.exe` and approve the Windows administrator prompt.
 2. Follow the setup prompts. The default location is `C:\SelvamPOS` on a computer
-   with Windows on drive C. Setup creates a Start Menu shortcut. You can also
-   create a desktop shortcut and launch SelvamPOS when setup finishes.
+   with Windows on drive C. Setup creates the **SelvamPOS** Start menu shortcut.
+   On a fresh installation, the desktop shortcut is checked by default.
+   Select the optional **SelvamPOS User Guide** shortcut to open the manual
+   from Start. It is unchecked by default. The PDF is installed either way.
+   You can also launch SelvamPOS when setup finishes.
 3. Open SelvamPOS. If prompted to activate, send the displayed machine ID to
    the developer. Import the signed license they provide in the activation
    window, then log in.
@@ -48,7 +57,7 @@ C:\SelvamPOS\
 |-- runtime_data\    Runtime files, including json and ads folders
 |-- live_logs\       Application logs
 |-- backups\         Application backups
-`-- USERGUIDE.md     User guide
+`-- USERGUIDE.pdf    Illustrated user manual
 ```
 
 Standard Windows users can write to the license, database, runtime data, log
@@ -63,7 +72,14 @@ regardless of its original filename.
    schema changes separately because setup does not migrate the database.
 3. Run the new setup file and select the existing installation folder.
 
-Setup replaces the application files and user guide. It keeps existing database
+Review the shortcut choices during setup. With **Create a desktop shortcut**
+selected, Setup updates the existing shared `SelvamPOS.lnk` in place. It leaves
+separately named or personal shortcuts alone. Clearing the desktop option
+leaves an existing shortcut in place. Clearing the **SelvamPOS User Guide**
+option removes its Start menu shortcut and keeps the PDF.
+
+Setup replaces the application files and PDF. On upgrade it removes the old
+Markdown manual and known guide screenshots. It keeps existing database
 and runtime files with matching names and adds missing starter files. It also
 preserves the license, logs and backups.
 
@@ -72,5 +88,17 @@ preserves the license, logs and backups.
 In Windows, go to **Settings → Apps → Installed apps**, select **SelvamPOS**
 and choose **Uninstall**.
 
-Windows removes the application files, installed guide and shortcuts. The
-database, runtime data, license, logs and backups remain on the computer.
+**The installation folder remains after uninstall.** This is intentional.
+Removing SelvamPOS should not erase a store's sales history or force staff
+to recreate their setup after an accidental uninstall.
+
+| Removed by the uninstaller | Preserved in the installation folder |
+|---|---|
+| Application files under `app/`, `USERGUIDE.pdf` and installer-created shortcuts | `db/`, `license/`, `runtime_data/`, `live_logs/` and `backups/` |
+
+To resume using the existing data, reinstall in the same folder (normally
+`C:\SelvamPOS`) with the same configured database filename. Setup keeps
+existing database and runtime files and adds missing starter files.
+
+For a clean test installation, first verify that any data you need is backed
+up outside the installation folder. Only then remove the remaining test folder.

@@ -104,6 +104,7 @@ produces an application folder for testing and skips customer release history.
 | Prepare the build computer and open the launcher | [Prerequisites](Deployment/README.md#3-prepare-the-build-computer) · [Launch command](Deployment/README.md#4-open-the-build-launcher) |
 | Select the customer ID, version, devices and starter data | [Six build steps](Deployment/README.md#5-build-steps) |
 | Locate the installer and verify the build | [Build outputs](Deployment/README.md#6-build-outputs) · [Release checks](Deployment/README.md#7-checks-and-troubleshooting) |
+| Preview manual changes or check when the PDF is replaced | [Automatic and standalone PDF generation](Deployment/README.md#refresh-the-illustrated-user-manual) |
 | Trace a release to its configuration | [Build history and snapshot filenames](Development/client_configs/README.md#3-build-history) |
 
 ## 3. How do I create or change a database?
@@ -159,7 +160,7 @@ since the first proposal.
 |---|---|
 | Follow a purchase from scanning to receipt | [Sale entry and transaction diagram](Technical_Docs/Architecture/SelvamPOS_System_Overview.md#5-sale-entry-and-calculations) · [Payment](Technical_Docs/Architecture/SelvamPOS_System_Overview.md#7-payment-processing) |
 | Understand held sales, refunds and reconciliation | [Held sales](Technical_Docs/Architecture/SelvamPOS_System_Overview.md#6-hold-resume-cancel-and-void) · [Cash movements](Technical_Docs/Architecture/SelvamPOS_System_Overview.md#9-cash-movements) · [Reports](Technical_Docs/Architecture/SelvamPOS_System_Overview.md#10-reports-and-business-summaries) |
-| Follow the steps a cashier performs | [Store user manual](Development/USERGUIDE.md) |
+| Follow the steps a cashier performs | [Store user manual](Development/userguide/USERGUIDE.md) |
 
 ## 7. Where is the feature implemented?
 
@@ -195,12 +196,12 @@ transactions recorded only on a customer's computer.
 |---|---|
 | Create and verify a private export | [Backup procedure](Gitignored_Files_Backup/README.md) · [Included files](Gitignored_Files_Backup/README.md#included-private-files) |
 | Move to a replacement computer | [Restore project files](Gitignored_Files_Backup/README.md#restore-on-another-machine) · [Restore signing keys and registries](Licensing/README.md#11-moving-to-another-developer-computer) |
-| Protect a store database | [Export a database copy](Development/USERGUIDE.md#9-administrator-tasks) |
+| Protect a store database | [Export a database copy](Development/userguide/USERGUIDE.md#9-administrator-tasks) |
 | Review which files belong in Git | [Git rules](Gitignored_Files_Backup/README.md#git-rules-and-the-empty-folder-skeleton) · [Ignore patterns](.gitignore) |
 
 **Before moving computers**, verify the [licensing backup](Licensing/README.md#10-backup-and-security).
-The export script still checks the old passphrase location. Back up
-`Licensing/passphrases.md` securely and separately from the keys.
+The unencrypted export includes `Licensing/passphrases.md` when present.
+Protect the export and keep a separate secure copy of the passphrases.
 
 ## 10. How do I support a customer?
 
@@ -209,8 +210,8 @@ the installation. Preserve the customer's current database.
 
 | Customer reports | Start here |
 |---|---|
-| Activation fails or the computer was replaced | [Activation steps](Development/USERGUIDE.md#1-start-and-sign-in) · [Machine ID and license reuse](Development/src/module_docs/licensing.md#uuid-and-smbios) |
-| A payment was interrupted or a receipt did not print | [Check receipt history](Development/USERGUIDE.md#5-find-and-reprint-receipts) · [Troubleshooting](Development/USERGUIDE.md#10-troubleshooting) |
+| Activation fails or the computer was replaced | [Activation steps](Development/userguide/USERGUIDE.md#1-start-and-sign-in) · [Machine ID and license reuse](Development/src/module_docs/licensing.md#uuid-and-smbios) |
+| A payment was interrupted or a receipt did not print | [Check receipt history](Development/userguide/USERGUIDE.md#5-find-and-reprint-receipts) · [Troubleshooting](Development/userguide/USERGUIDE.md#10-troubleshooting) |
 | The wrong catalogue appeared after an upgrade | [Upgrade checks](Production/README.md#4-upgrade-an-existing-installation) · [Data recovery](Technical_Docs/Architecture/SelvamPOS_System_Overview.md#13-data-persistence-and-recovery) |
 | A previous release needs investigation | [Find the build record](Development/client_configs/README.md#3-build-history) and follow its `config_filename` to the archived settings. |
 
@@ -252,7 +253,7 @@ Wait for the success message and open the output folder in File Explorer.
 
 The **Inventory** folder contains catalogue exports. These files do not
 provide a stock-on-hand count or a complete database backup. For recovery,
-use **Database Copy** and [secure the backup separately](Development/USERGUIDE.md#9-administrator-tasks).
+use **Database Copy** and [secure the backup separately](Development/userguide/USERGUIDE.md#9-administrator-tasks).
 For a scripted catalogue export, see [database administration](Database_admin/DB_administration.md#4-maintain-an-existing-catalogue).
 
 ## Appendix A. Repository map
@@ -276,10 +277,10 @@ POS_dev/
 
 | Area | Guides |
 |---|---|
-| Product | [Requirements](Technical_Docs/Requirements/Business%20Requirements%20V.1.md) · [System overview](Technical_Docs/Architecture/SelvamPOS_System_Overview.md) · [Technical overview](Technical_Docs/Architecture/SelvamPOS_Technical_Overview.md) |
+| Product | [Requirements](Technical_Docs/Requirements/Business%20Requirements%20V.1.md) · [Proposed improvements](Technical_Docs/Requirements/Business%20Requirements%20V.1.md#6-proposed-product-improvements) · [System overview](Technical_Docs/Architecture/SelvamPOS_System_Overview.md) · [Technical overview](Technical_Docs/Architecture/SelvamPOS_Technical_Overview.md) |
 | Development | [Developer guide](Development/README.md) · [Python environment](Technical_Docs/Python_Environment/Python%20Environment.md) · [Linux](Technical_Docs/Linux/README.md) · [Developer tools](Development/src/dev_tools/README.md) · [Module guides](Development/src/module_docs/) |
 | Data | [Database administration](Database_admin/DB_administration.md) · [Table reference](Development/src/module_docs/db_tables_explained.md) |
 | Releases | [Licensing](Licensing/README.md) · [Deployment](Deployment/README.md) · [Client configurations](Development/client_configs/README.md) · [Production](Production/README.md) |
-| Store operations | [User manual](Development/USERGUIDE.md) |
+| Store operations | [User manual](Development/userguide/USERGUIDE.md) |
 | Maintenance | [Backup and recovery](Gitignored_Files_Backup/README.md) · [Virtual machines](Technical_Docs/Virtual_Machines/POS_Development_VM_Guide.html) · [Windows VM rebuild](Technical_Docs/Virtual_Machines/Windows_VM_Rebuild_Workflows.html) · [Codex handoff](Technical_Docs/Codex/CODEX_HANDOFF.md) |
 | History | [Project journal](Technical_Docs/Development_History/Project_Journal.md) · [UI prototypes and evaluations](Technical_Docs/Development_History/) |

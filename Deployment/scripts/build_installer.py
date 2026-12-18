@@ -120,10 +120,64 @@ def copy_runtime_data(source, destination):
             shutil.copy2(path, target)
 
 
+def guide_images(guide):
+    """Only package local screenshots explicitly linked in the manual."""
+    content = guide.read_text(encoding='utf-8')
+    names = re.findall(r'!\[[^\]]*\]\(userguide_assets/([^)]*)\)', content)
+    for name in sorted(set(names)):
+        if not re.fullmatch(r'[\w .-]+\.png', name, re.IGNORECASE):
+            raise ValueError(f'Invalid guide screenshot name: {name}')
+        image = guide.parent / 'userguide_assets' / name
+        if not image.is_file() or not image.resolve().is_relative_to(guide.parent.resolve()):
+            raise ValueError(f'Missing or invalid guide screenshot: {image}')
+        yield image
+
+
+def stage_guide(guide, stage):
+    target = stage / 'USERGUIDE.md'
+    shutil.copy2(guide, target)
+    assets = stage / 'userguide_assets'
+    assets.mkdir()
+    for image in guide_images(guide):
+        shutil.copy2(image, assets / image.name)
+
+
+def publish_file(source, target, *, replace=True):
+    """Copy to the destination directory before publishing the complete file."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=target.parent, suffix='.tmp', delete=False) as output:
+        temporary = Path(output.name)
+    try:
+        shutil.copy2(source, temporary)
+        if replace:
+            temporary.replace(target)
+        else:
+            try:
+                temporary.rename(target)
+            except FileExistsError as exc:
+                raise ValueError(f'An installer already exists at {target}. Confirm its replacement in the launcher.') from exc
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def generate_installer_guide(stage):
+    """Render the same Markdown and screenshots staged for this release."""
+    output = PRODUCTION / 'build' / 'USERGUIDE.pdf'
+    print('Generating user guide PDF...', flush=True)
+    try:
+        from generate_userguide import generate as render
+        staged_pdf = stage / 'USERGUIDE.pdf'
+        render(stage / 'USERGUIDE.md', staged_pdf)
+        publish_file(staged_pdf, output)
+    except Exception as exc:
+        raise ValueError(f'User guide PDF generation failed: {exc}') from exc
+    print(f'User guide PDF updated: {output}', flush=True)
+
+
 def prepare_inputs():
     version, metadata = validate_package(APP, CONFIG)
     name = database_filename(CONFIG)
-    guide = DEVELOPMENT / 'USERGUIDE.md'
+    guide = DEVELOPMENT / 'userguide' / 'USERGUIDE.md'
     if not guide.is_file():
         raise ValueError(f'Missing user guide: {guide}')
     work = PRODUCTION / 'build'
@@ -136,7 +190,7 @@ def prepare_inputs():
         raise ValueError('Executable package changed while staging; rebuild it')
     snapshot_database(DEVELOPMENT / 'db' / name, stage / 'seed' / 'db' / name)
     copy_runtime_data(DEVELOPMENT / 'runtime_data', stage / 'seed' / 'runtime_data')
-    shutil.copy2(guide, stage / 'USERGUIDE.md')
+    stage_guide(guide, stage)
     generate(CONFIG, GENERATED)
     shutil.copy2(GENERATED / 'version_info.iss', stage / 'version_info.iss')
     validate_package(APP, CONFIG)
@@ -148,7 +202,7 @@ def compile_installer(compiler, script, stage, database, output):
     command = [str(compiler), '/Q',
                f'/DAppSource={stage / "app"}',
                f'/DSeedSource={stage / "seed"}',
-               f'/DGuideSource={stage / "USERGUIDE.md"}',
+               f'/DGuideSource={stage / "USERGUIDE.pdf"}',
                f'/DVersionInclude={stage / "version_info.iss"}',
                f'/DDatabaseFilename={database}',
                f'/DReleaseDir={output}', str(script)]
@@ -160,28 +214,15 @@ def build(iscc=None, *, replace=True):
         raise ValueError('Build the Windows installer on Windows')
     compiler = find_compiler(iscc)
     stage, version, name = prepare_inputs()
+    generate_installer_guide(stage)
     print(f'Compiling SelvamPOS installer {version} with {compiler}', flush=True)
     compile_installer(compiler, INSTALLER_SCRIPT, stage, name, stage / 'output')
     artifact = stage / 'output' / f'SelvamPOS-Setup-{version}.exe'
     if not artifact.is_file():
         raise ValueError('Inno Setup did not produce the expected installer')
     validate_package(APP, CONFIG)
-    release = PRODUCTION / 'release'
-    release.mkdir(parents=True, exist_ok=True)
-    target = release / artifact.name
-    with tempfile.NamedTemporaryFile(dir=release, prefix='.installer-', suffix='.tmp', delete=False) as output:
-        temporary = Path(output.name)
-    try:
-        shutil.copy2(artifact, temporary)
-        if replace:
-            temporary.replace(target)
-        else:
-            try:
-                temporary.rename(target)
-            except FileExistsError as exc:
-                raise ValueError(f'An installer already exists at {target}. Confirm its replacement in the launcher.') from exc
-    finally:
-        temporary.unlink(missing_ok=True)
+    target = PRODUCTION / 'release' / artifact.name
+    publish_file(artifact, target, replace=replace)
     print(f'Installer complete: {target}')
 
 

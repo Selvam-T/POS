@@ -19,7 +19,7 @@ class EnvironmentChecksTests(unittest.TestCase):
             else:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.touch()
-        for relative in checks.REQUIREMENTS:
+        for relative in (*checks.REQUIREMENTS, checks.GUIDE_REQUIREMENTS):
             path = self.root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch()

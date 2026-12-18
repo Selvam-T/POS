@@ -32,15 +32,16 @@ def verify(iscc=None):
     if not stage.resolve().is_relative_to((installer.PRODUCTION / 'build').resolve()):
         raise ValueError('Integration tests must stay inside Production/build')
     template = installer.INSTALLER_SCRIPT.read_text(encoding='utf-8')
-    # Change installation scope and omit desktop integration in the disposable copy.
+    # Redirect both shortcut locations inside the disposable installation.
     # File, directory, and version rules remain identical to the production script.
     lines = []
     section = ''
     for line in template.splitlines():
         if line.startswith('['):
             section = line
-        if section in ('[Icons]', '[Run]', '[Tasks]'):
+        if section == '[Run]':
             continue
+        line = line.replace('{autoprograms}', r'{app}\test-start').replace('{autodesktop}', r'{app}\test-desktop')
         if line.startswith('AppId='):
             line = 'AppId={{' + str(uuid.uuid4()).upper() + '}'
         if line == 'PrivilegesRequired=admin':
@@ -49,6 +50,7 @@ def verify(iscc=None):
     script = stage / 'SelvamPOS-test.iss'
     script.write_text('\n'.join(lines) + '\n', encoding='utf-8')
     output = stage / 'test-output'
+    installer.generate_installer_guide(stage)
     installer.compile_installer(compiler, script, stage, name, output)
     setup = output / f'SelvamPOS-Setup-{version}.exe'
     client = stage / 'test-client'
@@ -66,10 +68,16 @@ def verify(iscc=None):
                        startupinfo=startup, timeout=120, check=True)
 
     run(setup, f'/DIR={client}', f'/LOG={stage / "fresh-install.log"}')
+    shortcut = client / 'test-start' / 'SelvamPOS User Guide.lnk'
+    desktop = client / 'test-desktop' / 'SelvamPOS.lnk'
+    assert desktop.is_file()
+    assert not shortcut.exists()
     for folder in ('license', 'db', 'runtime_data/json', 'runtime_data/ads', 'live_logs', 'backups'):
         assert (client / folder).is_dir(), folder
     assert not (client / 'license' / 'license.lic').exists()
-    assert (client / 'USERGUIDE.md').is_file()
+    assert digest(client / 'USERGUIDE.pdf') == digest(stage / 'USERGUIDE.pdf')
+    assert not (client / 'USERGUIDE.md').exists()
+    assert not (client / 'userguide_assets').exists()
     assert list((client / 'runtime_data').rglob('.gitkeep')) == []
     with closing(sqlite3.connect(client / 'db' / name)) as database:
         assert database.execute('PRAGMA quick_check').fetchone() == ('ok',)
@@ -101,7 +109,25 @@ def verify(iscc=None):
     expected = {path: digest(path) for path in preserved}
     # Reinstall must restore application files while leaving all client data intact.
     (client / 'app' / 'SelvamPOS.exe').write_bytes(b'old application placeholder')
-    run(setup, f'/DIR={client}', f'/LOG={stage / "reinstall.log"}')
+    (client / 'USERGUIDE.pdf').write_bytes(b'previous manual')
+    (client / 'USERGUIDE.md').write_text('previous manual')
+    assets = client / 'userguide_assets'
+    assets.mkdir()
+    (assets / 'Login.png').write_bytes(b'old screenshot')
+    (assets / 'custom.png').write_bytes(b'customer file')
+    run(setup, f'/DIR={client}', '/MERGETASKS=guideicon', f'/LOG={stage / "enable-guide.log"}')
+    assert shortcut.is_file()
+    # Simulate an existing shortcut pointing to the wrong file.
+    desktop.write_bytes(shortcut.read_bytes())
+    run(setup, f'/DIR={client}', '/MERGETASKS=desktopicon,!guideicon', f'/LOG={stage / "reinstall.log"}')
+    assert list(desktop.parent.glob('*.lnk')) == [desktop]
+    assert 'SelvamPOS.exe'.encode('utf-16le') in desktop.read_bytes()
+    assert not shortcut.exists()
+    assert (client / 'test-start' / 'SelvamPOS.lnk').is_file()
+    assert not (client / 'USERGUIDE.md').exists()
+    assert not (assets / 'Login.png').exists()
+    assert (assets / 'custom.png').read_bytes() == b'customer file'
+    assert digest(client / 'USERGUIDE.pdf') == digest(stage / 'USERGUIDE.pdf')
     for path, fingerprint in expected.items():
         assert digest(path) == fingerprint, f'Reinstall changed {path}'
     for source in (stage / 'app').rglob('*'):
@@ -115,14 +141,17 @@ def verify(iscc=None):
             break
         time.sleep(0.1)
     assert not (client / 'app' / 'SelvamPOS.exe').exists()
-    assert not (client / 'USERGUIDE.md').exists()
+    assert not (client / 'USERGUIDE.pdf').exists()
+    assert not desktop.exists()
+    assert not shortcut.exists()
     for path, fingerprint in expected.items():
         assert digest(path) == fingerprint, f'Uninstall changed {path}'
     for folder in ('license', 'db', 'runtime_data/json', 'runtime_data/ads', 'live_logs', 'backups'):
         assert (client / folder).is_dir(), folder
     report = {
         'result': 'PASS', 'version': version, 'workspace': str(stage),
-        'checks': ['fresh install and seed data', 'application replacement on reinstall',
+        'checks': ['fresh install and seed data', 'application and PDF replacement on reinstall',
+                   'desktop shortcut replacement and optional guide shortcut removal',
                    'existing license, database, JSON, ads, logs and backups preserved on reinstall',
                    'application removal with client data preserved on uninstall'],
     }

@@ -175,7 +175,8 @@ if the original record is unavailable.
 - **Passphrases** — Restrict access to the local [`passphrases.md`](passphrases.md).
   Keep an independently secured backup separate from the keys. Git ignores
   this file. The [private export tool](../Gitignored_Files_Backup/README.md)
-  currently checks `Licensing/keys/passphrases.md` and skips `Licensing/passphrases.md`.
+  includes `Licensing/passphrases.md` when present. Protect the unencrypted
+  export because it can contain both the private keys and their passphrases.
 - **Registries** — Close the issuer before copying each registry or use a
   SQLite-aware backup. Loss of a registry removes access to its issuance
   history and re-export records unless a backup is available.

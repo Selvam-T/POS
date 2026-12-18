@@ -14,6 +14,38 @@ import build_installer as installer
 
 
 class InstallerBuildTests(unittest.TestCase):
+    def test_pdf_is_the_only_guide_payload_and_has_a_start_menu_shortcut(self):
+        template = installer.INSTALLER_SCRIPT.read_text(encoding='utf-8')
+        files = template.split('[Files]', 1)[1].split('[Icons]', 1)[0]
+        self.assertIn('Source: "{#GuideSource}"; DestDir: "{app}"', files)
+        self.assertNotIn('userguide_assets', files)
+        self.assertNotIn('USERGUIDE.md', files)
+        self.assertIn(r'Name: "{autoprograms}\SelvamPOS User Guide"; Filename: "{app}\USERGUIDE.pdf"', template)
+        with tempfile.TemporaryDirectory() as folder, patch.object(installer.subprocess, 'run') as run:
+            stage = Path(folder)
+            installer.compile_installer('ISCC.exe', installer.INSTALLER_SCRIPT, stage, 'test.db', stage / 'out')
+            args = run.call_args.args[0]
+            self.assertIn(f'/DGuideSource={stage / "USERGUIDE.pdf"}', args)
+            self.assertFalse(any(arg.startswith('/DGuideAssets=') for arg in args))
+
+    def test_stage_only_referenced_guide_images(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            guide = root / 'USERGUIDE.md'
+            guide.write_text('![Login](userguide_assets/Login.png)', encoding='utf-8')
+            images = root / 'userguide_assets'
+            images.mkdir()
+            (images / 'Unused.png').write_bytes(b'unused')
+            with self.assertRaisesRegex(ValueError, 'Login.png'):
+                list(installer.guide_images(guide))
+            (images / 'Login.png').write_bytes(b'login')
+            stage = root / 'stage'
+            stage.mkdir()
+            installer.stage_guide(guide, stage)
+            self.assertEqual((stage / guide.name).read_bytes(), guide.read_bytes())
+            self.assertEqual(list((stage / images.name).iterdir()),
+                             [stage / images.name / 'Login.png'])
+
     def test_license_directory_is_writable_preserved_and_not_seeded(self):
         template = installer.INSTALLER_SCRIPT.read_text(encoding='utf-8')
         directories = template.split('[Dirs]', 1)[1].split('[Files]', 1)[0]
@@ -137,12 +169,14 @@ class InstallerBuildTests(unittest.TestCase):
         with patch.object(installer, 'PRODUCTION', production), \
              patch.object(installer, 'find_compiler'), \
              patch.object(installer, 'prepare_inputs', return_value=(stage, '1.2.3', 'Starter.db')), \
+             patch.object(installer, 'generate_installer_guide') as render, \
              patch.object(installer, 'compile_installer'), \
              patch.object(installer, 'validate_package', return_value=('1.2.3', self.metadata)):
             with self.assertRaisesRegex(ValueError, 'An installer already exists'):
                 installer.build(replace=False)
             self.assertEqual(target.read_bytes(), b'existing installer')
             installer.build()
+            render.assert_called_with(stage)
         self.assertEqual(target.read_bytes(), b'new installer')
         self.assertEqual(list(target.parent.iterdir()), [target])
 

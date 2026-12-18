@@ -132,7 +132,8 @@ class BuildLauncherTests(unittest.TestCase):
     def test_install_dependencies_uses_root_requirements(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            for relative in build_launcher.environment_check.REQUIREMENTS:
+            guide = build_launcher.environment_check.GUIDE_REQUIREMENTS
+            for relative in (*build_launcher.environment_check.REQUIREMENTS, guide):
                 path = root / relative
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.touch()
@@ -146,7 +147,8 @@ class BuildLauncherTests(unittest.TestCase):
                 with patch.object(window.process, 'start') as start:
                     window.install_dependencies()
                     start.assert_called_once_with(str(python),
-                                                  ['-m', 'pip', 'install', '-r', str(root / 'requirements.txt')])
+                                                  ['-m', 'pip', 'install', '-r', str(root / 'requirements.txt'),
+                                                   '-r', str(root / guide)])
 
     def test_static_qr_selector_follows_mode(self):
         with patch.object(build_launcher.environment_check, 'check_environment', return_value=[]):
@@ -527,7 +529,8 @@ class BuildLauncherTests(unittest.TestCase):
             window = build_launcher.BuildLauncher()
             self.addCleanup(window.close)
             window._environment_checks = [build_launcher.environment_check.Check('Windows', True, 'ok'),
-                                          build_launcher.environment_check.Check('Inno Setup', False, 'missing')]
+                                          build_launcher.environment_check.Check('Inno Setup', False, 'missing'),
+                                          build_launcher.environment_check.Check('PDF dependencies', False, 'missing')]
             window._license_ready = True
             window._starter_ready = False
             window._config_reviewed = True

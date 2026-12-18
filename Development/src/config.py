@@ -7,7 +7,7 @@ import sys
 # Build and client configuration: review before creating a customer installer
 # -----------------------------------------------------------------------------
 # Release metadata and customer identity. APP_VERSION uses major.minor.patch.
-APP_VERSION = '1.0.3'
+APP_VERSION = '1.1.0'
 CUSTOMER_ID = 'ANU001'
 DEVELOPER_NAME = 'SelvamPOS'
 COMPANY_NAME = 'ANUMANI TRADING PTE LTD'

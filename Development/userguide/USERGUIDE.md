@@ -21,6 +21,9 @@ to review takings, maintain products and save a copy of the store database.
 and the payment provider's transaction record before trying again. If the
 customer may already have paid, pause and ask a supervisor to reconcile the sale.
 
+Screenshots show the main steps. For other dialogs, follow the on-screen
+prompts and check the details before confirming.
+
 ## 1. Start and sign in
 
 1. Turn on the checkout computer and the devices your store uses. Check that
@@ -29,6 +32,10 @@ customer may already have paid, pause and ask a supervisor to reconcile the sale
 3. At login, select your own username, enter your password and press **Enter**.
 4. Check the signed-in name and make sure the sales table is ready for a new
    customer. Ask the previous cashier about any unfinished transaction.
+
+![Sign in with your own cashier account](userguide_assets/Login.png)
+
+*Sign in with your own cashier account.*
 
 ### If the activation window opens
 
@@ -43,6 +50,10 @@ If the license has expired, the machine ID is unavailable or the computer has
 changed, give support the exact message. Check the Windows clock if the license
 is reported as not yet valid. Leave the store database in place.
 
+![Copy the machine ID or import a signed license](userguide_assets/Activation.png)
+
+*Copy the machine ID or import a signed license.*
+
 ### Find your way around the screen
 
 - **Sales** shows the products, quantities, prices and running total.
@@ -52,6 +63,10 @@ is reported as not yet valid. Leave the store database in place.
 - The **status bar** explains what needs attention. Read it if an action stops.
 - The **customer display**, when enabled, shows the transaction to the customer.
   Complete all cashier actions on the main screen.
+
+![Sales on the left, payment controls on the right and the menu along the far edge](userguide_assets/Cashier_main_screen.png)
+
+*Sales on the left, payment controls on the right and the menu along the far edge.*
 
 ## 2. Enter a sale
 
@@ -76,6 +91,10 @@ before accepting. Clearing a cart cannot refund a completed purchase.
 3. Verify the new line. If the product is missing from the catalogue,
    ask an authorized user to [add it](#8-manage-products) before continuing.
 
+![Find an item by product code or name](userguide_assets/Manual_entry.png)
+
+*Find an item by product code or name.*
+
 ### Sell vegetables and other items by weight
 
 Open **Vegetable Entry** and select the item. Check the displayed unit,
@@ -84,6 +103,10 @@ enter or confirm the weight and confirm the line. In **Manual Entry**, select
 
 For example, 500 grams is 0.5 kg. At $4.00 per kg, the line should show
 $2.00. If the amount looks wrong, check the unit before taking payment.
+
+![Select a vegetable and confirm its weight](userguide_assets/Vegetable_entry.png)
+
+*Select a vegetable and confirm its weight.*
 
 ## 3. Hold or resume a sale
 
@@ -100,6 +123,10 @@ check the items and total, then select the required action and confirm.
 | **Load to Pay** | The items are correct and the customer is ready to pay. |
 | **Print** | The customer needs an unpaid slip. Printing leaves the sale unpaid. |
 | **Void** | The customer abandoned the unpaid purchase. Verify the receipt and enter a note if appropriate. |
+
+![Search held receipts and choose how to resume the sale](userguide_assets/View_hold.png)
+
+*Search held receipts and choose how to resume the sale.*
 
 ## 4. Take payment
 
@@ -146,6 +173,10 @@ be settled or voided. A **CANCELLED** receipt is no longer awaiting payment.
 If a paid receipt failed to print, fix the printer and reprint the receipt
 without charging the customer again.
 
+![Search receipt history and preview the selected receipt](userguide_assets/Receipt_menu.png)
+
+*Search receipt history and preview the selected receipt.*
+
 ## 6. Record cash paid out
 
 Follow the store's approval procedure before handing over cash. These entries
@@ -183,6 +214,10 @@ Example: with a $100 opening float, $3 in cash sales and a $2 vendor payment,
 the expected drawer balance is $101. The $5 NETS payment in the split example
 does not add cash to the drawer.
 
+![Select a report and reporting period](userguide_assets/Report_menu.png)
+
+*Select a report and reporting period.*
+
 ## 8. Manage products
 
 Use the **Product** menu if your store authorizes you to maintain the catalogue.
@@ -196,6 +231,20 @@ Use the **Product** menu if your store authorizes you to maintain the catalogue.
   If controls are unavailable, finish or hold the active sale and ask an
   administrator to review your access.
 
+![Find or maintain a product in the catalogue](userguide_assets/Product_menu.png)
+
+*Find or maintain a product in the catalogue.*
+
+### Set up vegetable shortcuts
+
+Open the **Vegetable** menu and select the slot you want to manage. Check
+the existing item before changing its details. Save the change, then open
+**Vegetable Entry** to confirm the correct item and price appear.
+
+![Edit the vegetables available for quick selection at checkout](userguide_assets/Vegetable_menu.png)
+
+*Edit the vegetables available for quick selection at checkout.*
+
 ## 9. Administrator tasks
 
 Open **Admin** using an authorized account. Keep passwords and store exports
@@ -207,6 +256,10 @@ private.
   Check the customer screen after making changes.
 - **Product exports** — Use **Export** to save a product or category list for
   review. A product list alone cannot restore sales history.
+
+![Admin settings and the Export tab](userguide_assets/Admin_menu.png)
+
+*Admin settings and the Export tab.*
 
 ### Save a database backup
 

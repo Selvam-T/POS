@@ -65,7 +65,7 @@ For a map of dependencies and components, see
 | Change checkout behavior | [Sales](src/modules/sales/), [payment](src/modules/payment/) and [database operations](src/modules/db_operation/) |
 | Update menus, devices or the second screen | [Menus](src/modules/menu/), [devices](src/modules/devices/) and [customer display](src/modules/customer_display/) |
 | Edit a Qt layout or stylesheet | [UI files](src/ui/), [stylesheets](src/assets/qss/) and [images](src/assets/images/) |
-| Locate supporting documentation | [Module guides](src/module_docs/) for developers and [USERGUIDE.md](USERGUIDE.md) for operators |
+| Locate supporting documentation | [Module guides](src/module_docs/) for developers and [USERGUIDE.md](userguide/USERGUIDE.md) for operators |
 | Find tests and utilities | [Automated tests](src/tests/) and [developer tools](src/dev_tools/README.md) |
 
 The application reads runtime JSON and advertisements from `runtime_data/`.
@@ -73,6 +73,13 @@ Some of these files are tracked. Review changes before committing. Keep
 databases, local licenses, logs and backups private. The
 [client configuration archive](client_configs/README.md) records release
 settings and build history. Edit the working configuration in `src/config.py`.
+
+### Update the store manual
+
+Edit [USERGUIDE.md](userguide/USERGUIDE.md) and the screenshots in
+[userguide_assets/](userguide/userguide_assets/). Run the
+[standalone generator](../Deployment/README.md#refresh-the-illustrated-user-manual)
+to preview changes. **Build installer** also refreshes the PDF automatically.
 
 ## 4. Test a change
 

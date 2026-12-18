@@ -26,6 +26,7 @@ for the full list of files and release history.
 | `build_launcher.py` | Opens the build preparation window and runs the selected build actions. |
 | `build_launcher.qss` | Styling for the build launcher window. |
 | `requirements-build.txt` | Python packages required for building, including PyInstaller. |
+| `requirements-userguide.txt` | PDF generation and validation dependencies for installer builds. |
 | `launchers/` | Windows batch files for opening the launcher or running build steps from a command line. |
 | `scripts/` | The Python helpers used to check inputs, edit settings, generate metadata and build releases. |
 | `installer/` | The Inno Setup installer definition, `SelvamPOS.iss`. |
@@ -56,6 +57,7 @@ The files in **`scripts/`** are:
 | `review_inputs.py` | Checks trusted keys and starter data for the review sections. |
 | `build_exe.py` | Builds the executable package and records build metadata. |
 | `build_installer.py` | Checks the executable package, stages starter data and creates the installer. |
+| `generate_userguide.py` | Renders the illustrated PDF from the manual and its screenshots. |
 | `generate_version_info.py` | Generates Windows executable and installer version metadata. |
 | `__init__.py` | Identifies the scripts directory as a Python package. |
 
@@ -158,7 +160,7 @@ Resolve outstanding requirements, then choose a build action.
 |---|---|
 | **Build executable only** | Builds the production application package. |
 | **Build development-only executable** | Builds a development package for internal testing only. |
-| **Build installer** | Builds the production executable, then packages it with starter data into a versioned installer. |
+| **Build installer** | Builds the production executable, refreshes the illustrated PDF and compiles the Windows installer. |
 
 Executable-only builds skip starter-data confirmations. Development builds
 skip customer history and archives.
@@ -191,6 +193,46 @@ Git; approved starter JSON/ads in `Development/runtime_data/` are tracked. See
 and [licensing.md](../Development/src/module_docs/licensing.md) for activation
 and the installed license location.
 
+### Refresh the illustrated user manual
+
+Saving Markdown or a PNG does not trigger generation. **Build installer**
+and the command-line installer script regenerate `Production/build/USERGUIDE.pdf`
+from the staged manual and screenshots before Inno Setup runs. Executable-only
+builds skip PDF generation. The launcher checks the PDF dependencies separately.
+Use **Install dependencies** to install both the project and manual requirements.
+
+A successful render replaces the previous PDF at the same path, even if
+installer compilation subsequently fails. A rendering failure stops the build
+and preserves the previous PDF. If Windows reports a file access error, close
+the PDF viewer and retry.
+
+On Windows, run these commands from the repository root with the project
+environment available to preview edits without rebuilding the application.
+Run the first command only if the PDF dependencies are missing.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r Deployment/requirements-userguide.txt
+.\.venv\Scripts\python.exe Deployment/scripts/generate_userguide.py
+```
+
+Open `Production/build/USERGUIDE.pdf` after generation.
+Use `--output "C:\path\to\manual.pdf"` to choose another location.
+The generator reads [the manual](../Development/userguide/USERGUIDE.md),
+its relative screenshot links and the application version from `config.py`.
+It uses Windows Arial fonts. Keep each screenshot on its own line with an
+optional italic caption below it. If the cashier layout changes, review
+the six marker positions in `LEGEND` in [the generator](scripts/generate_userguide.py).
+Setup packages the PDF from its own staging folder. The Markdown and separate
+screenshots stay on the build computer. Setup always installs `USERGUIDE.pdf`.
+
+| Shortcut | Fresh installation | Upgrade |
+|---|---|---|
+| SelvamPOS desktop | Checked | When selected, Setup replaces the existing shared desktop shortcut at the same path. Clearing the option leaves an existing shortcut in place. |
+| SelvamPOS User Guide in Start | Unchecked | Selecting the option creates or updates the shortcut. Clearing it removes the previous guide shortcut. |
+
+Setup can remember previous selections on upgrade. The SelvamPOS application
+shortcut in Start is always installed.
+
 ## 7. Checks and troubleshooting
 
 To run the deployment tests from the repository root:
@@ -205,8 +247,11 @@ For the separate installer staging and data-preservation verification:
 .\.venv\Scripts\python.exe -B Deployment\tests\verify_installer.py
 ```
 
-That verification uses a test layout under `Production/build/`; it does not
-replace Windows acceptance checks. Test a fresh install, activation and login,
+The verification script redirects shortcuts to test folders under
+`Production/build/`. It checks PDF replacement, desktop shortcut replacement,
+guide shortcut selection and removal, and customer data preservation.
+On a Windows test machine, open both shortcuts and confirm the PDF opens in
+the default viewer. Test a fresh install, activation and login,
 upgrade, data and license preservation, and operation on a second machine before
 distribution. Check real client permissions and devices separately.
 

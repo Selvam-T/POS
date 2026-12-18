@@ -10,11 +10,12 @@ from dataclasses import dataclass
 import build_installer
 
 ROOT = Path(__file__).resolve().parents[2]
+GUIDE_REQUIREMENTS = 'Deployment/requirements-userguide.txt'
 REQUIREMENTS = ('requirements.txt', 'Development/requirements.txt', 'Deployment/requirements-build.txt')
 ASSETS = (
     ('Application entry point', 'Development/src/main.py', 'file'),
     ('Configuration', 'Development/src/config.py', 'file'),
-    ('User guide', 'Development/USERGUIDE.md', 'file'),
+    ('User guide', 'Development/userguide/USERGUIDE.md', 'file'),
     ('UI directory', 'Development/src/ui', 'directory'),
     ('Login UI', 'Development/src/ui/login.ui', 'file'),
     ('Assets directory', 'Development/src/assets', 'directory'),
@@ -118,8 +119,24 @@ def check_environment(root=ROOT, *, platform=None, compiler_finder=None, python_
         results.append(Check('Inno Setup', True, str(compiler)))
     except (OSError, ValueError) as exc:
         results.append(Check('Inno Setup', False, str(exc)))
+    guide_requirements = root / GUIDE_REQUIREMENTS
+    if guide_requirements.is_file() and python.is_file():
+        try:
+            issues = python_probe(python, [guide_requirements])['issues']
+            results.append(Check('PDF dependencies', not issues,
+                                 ', '.join(issues) or 'User guide dependencies installed'))
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+            results.append(Check('PDF dependencies', False, str(exc)))
+    else:
+        results.append(Check('PDF dependencies', False, f'Check project Python and {guide_requirements}'))
     for label, relative, kind in ASSETS:
         path = root / relative
         ok = path.is_file() if kind == 'file' else path.is_dir()
+        if ok and label == 'User guide':
+            try:
+                list(build_installer.guide_images(path))
+            except (OSError, ValueError) as exc:
+                results.append(Check(label, False, str(exc)))
+                continue
         results.append(Check(label, ok, str(path) if ok else f'Missing {kind}: {path}'))
     return results
