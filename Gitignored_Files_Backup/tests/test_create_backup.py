@@ -39,7 +39,7 @@ class BackupTests(unittest.TestCase):
         self.write('Database_admin/data/imports/products.csv', 'product_code,name\n1,Example\n')
         self.write('Licensing/keys/development/development-private.pem', 'encrypted-key-placeholder')
         self.write('Licensing/keys/development/development-public.bin', 'public-key-placeholder')
-        self.write('Licensing/keys/passphrases.local.md', 'test-only passphrase placeholder')
+        self.write('Licensing/keys/passphrases.md', 'test-only passphrase placeholder')
         self.write('Licensing/Issued_licenses/customer.lic', 'issued-license-placeholder')
         self.write('Development/runtime_data/json/settings.json', '{"public":true}')
         self.write('Development/live_logs/error.log', 'runtime log')
@@ -54,7 +54,7 @@ class BackupTests(unittest.TestCase):
     def test_curated_export_and_checksums_exclude_public_runtime_and_outputs(self):
         destination, manifest = backup.create_backup(self.root)
         names = {record['path'] for record in manifest['files']}
-        self.assertIn('Licensing/keys/passphrases.local.md', names)
+        self.assertIn('Licensing/keys/passphrases.md', names)
         self.assertIn('Development/db/example.db', names)
         self.assertIn('Development/license/license.lic', names)
         self.assertIn('Development/client_configs/client_config.py', names)

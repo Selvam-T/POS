@@ -31,7 +31,7 @@ PATTERNS = (
     'Licensing/keys/development/development-public.bin',
     'Licensing/keys/production/production-private.pem',
     'Licensing/keys/production/production-public.bin',
-    'Licensing/keys/passphrases.local.md',
+    'Licensing/keys/passphrases.md',
     'Licensing/*.db',
     'Licensing/Issued_licenses/**/*.lic',
 )

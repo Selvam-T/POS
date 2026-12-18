@@ -1,11 +1,40 @@
-# SelvamPOS developer licensing tools
+# SelvamPOS developer licensing guide
 
-This folder contains the developer-side tools for generating keys, issuing and
-checking licenses, and retaining issuance records. Customer-side validation and
-activation are in `Development/src/modules/licensing/`. The developer tools,
-private keys, and registry do not belong in a customer installation.
+Run [`Licensing/issuer.py`](issuer.py) from the repository root to open the
+SelvamPOS license issuer. A signed license authorizes a customer to use
+SelvamPOS and specifies which computer can run it and how long it remains valid.
 
-## Folder contents
+For **TRIAL** and **PERPETUAL** licenses, the customer provides the **machine ID**
+shown in the POS activation window. On Windows, SelvamPOS generates this ID
+using a SHA-256 hash derived from the computer's firmware system UUID, with
+the motherboard serial number as a fallback. The issuer includes the ID in
+the signed license. SelvamPOS checks that it matches the computer running
+the application. A **DEMO** license works across computers until it expires.
+
+The issuer window has four tabs.
+
+| Function | What it does |
+|---|---|
+| [Generate key pair](#5-generate-a-key-pair) | Creates a private key to sign licenses and a matching public key to verify them. |
+| [Apply trusted key](#6-apply-the-trusted-key) | Verifies the key pair and sets the public key that the next SelvamPOS build will trust. |
+| [Issue license](#7-issue-a-customer-license) | Signs the customer's license, records it in the registry and exports a `.lic` file for activation. |
+| [Check license](#8-check-a-license) | Verifies the signature and dates and displays the signed machine ID, if present, for comparison. |
+
+**Choose a workflow**
+
+[Open the issuer](#4-launch-the-license-issuer), then choose your task.
+
+1. **[Issue a license for a customer](#7-issue-a-customer-license)** — Choose the
+   [license type](#2-licensing-concepts), enter the required customer details
+   and sign the license with the key that matches the customer's build.
+2. **[Apply the trusted key for Development or Production](#6-apply-the-trusted-key)** —
+   Choose the [Development profile for testing or Production for customer releases](#3-development-and-production-licensing).
+   Verify the key pair and apply the public key before building.
+3. **[Check whether a license is valid](#8-check-a-license)** — Verify the
+   signature and dates. For TRIAL or PERPETUAL licenses, also compare the signed
+   machine ID with the ID in the customer's activation window.
+
+## 1. Licensing folder contents
 
 | File or folder | Purpose |
 | --- | --- |
@@ -14,6 +43,7 @@ private keys, and registry do not belong in a customer installation.
 | `components/issuer_style.qss` | Styles the issuer window; it is loaded by `issuer_window.py`. |
 | `keys/development/` | Development public and private key pair. |
 | `keys/production/` | Production public and private key pair. |
+| [`passphrases.md`](passphrases.md) | Local, Git-ignored reference for private-key passphrases. Keep it confidential and back it up separately. |
 | `components/key_profile.py` | Provides the fixed key paths to the issuer and production build check. |
 | `components/prepare_public_key.py` | Verifies key pairs and provides the trusted-key update used by the issuer window; its command-line interface prints a public-key entry. |
 | `registry.db` | Default SQLite registry, created on first issuance. It records customer, machine, license, and signed license details for support and re-export. A different registry can be selected in the issuer. |
@@ -21,166 +51,152 @@ private keys, and registry do not belong in a customer installation.
 | `tests/` | Automated checks for the issuer, window, and public-key preparation. |
 | `__pycache__/` | Python-generated cache; created locally. |
 
-`Issued_licenses/` holds developer-side copies of issued **licenses**, not signing
-keys. The POS does not read this folder at startup. The developer gives an
-issued `.lic` to the customer, who imports it in the activation window. The POS
-validates it and stores the accepted license as `license/license.lic` on that
-computer. For source development that path is `Development/license/license.lic`;
-for an installed customer application it is `<installation root>/license/license.lic`,
-beside `app/`. This installed file is separate from the application executable;
-the trusted public verification key is embedded in the application build.
-Removing an exported copy from `Issued_licenses/` does not remove an installed
-license, and removing the installed license does not remove the developer's copy.
+## 2. Licensing concepts
 
-The key and registry filenames above are examples of local files; production
-should use a separate key pair and registry. The `.pem`, `.bin`, `.db`, and
-`.lic` files are ignored by Git. Git ignore is not access control or backup:
-restrict access to the private key and registry, and keep secure backups of the
-private key, passphrase, and registry. Losing the private key or its passphrase
-prevents issuing new licenses with that key; losing the registry loses its
-issuance history unless restored from backup.
+The issuer signs each license with an encrypted private key. Its passphrase
+unlocks that key for signing. The POS uses the matching public key embedded
+in the application to verify the signature. A key ID identifies which key the
+application trusts.
 
-## Backup attention
+| License type | Machine ID | Expiry |
+|---|---|---|
+| `PERPETUAL` | Required | No expiry |
+| `TRIAL` | Required | Final valid date in UTC |
+| `DEMO` | Omitted | Final valid date in UTC |
 
-The [private export tool](../Gitignored_Files_Backup/README.md) collects the key
-pairs, registry databases, issued licenses, client archives, and local passphrase
-file if present. Its fixed local export is overwritten on each successful run.
-Copy it to secure external storage and verify restoration; a local export alone
-does not establish an external backup. The export is not encrypted.
+For machine-bound licenses, use the ID displayed in the POS activation window.
+SelvamPOS derives it from the firmware UUID or a motherboard serial fallback.
+Changing the SSD or reinstalling Windows usually leaves the ID unchanged.
+Check [machine ID and license reuse](../Development/src/module_docs/licensing.md#uuid-and-smbios)
+before issuing a replacement.
 
-Back up:
+## 3. Development and production licensing
 
-- The production private key and matching public key in `keys/production/`.
-  Preserve the private key's passphrase securely and separately from the key.
-- The Development key pair if it is needed for development licenses.
-- `registry.db` and any other issuance registries; use a SQLite-aware backup or
-  close the issuer first. They contain the records needed to re-export licenses.
-- `Issued_licenses/` copies and `Development/client_configs/` archives and build
-  history, if needed for customer support and release records.
+| Profile | Key folder | Use |
+|---|---|---|
+| Development | `keys/development/` | Local development and testing |
+| Production | `keys/production/` | Customer releases |
 
-Also back up customer databases and runtime data as appropriate. Losing the
-production private key or its passphrase prevents issuing further licenses with
-that key. Keep an independently secured copy of the passphrases as well.
+Choose the signing key that matches the public key trusted by the receiving
+application. This applies to all license types, including DEMO. One production
+key pair normally serves all customers. Each customer receives a separate
+signed license. Keep test and production registries separate.
 
-## Moving to another developer computer
+## 4. Launch the license issuer
 
-For the project-wide minimum POS inputs, optional private data, and files that
-can be regenerated, see the [backup and new-machine guide](../Gitignored_Files_Backup/README.md#restore-on-another-machine).
+Set up the [Python environment](../Technical_Docs/Python_Environment/Python%20Environment.md),
+then run this command in PowerShell from the repository root.
 
-GitHub does not contain the following ignored local files. Keep secure backups
-and restore the files you need after cloning the repository:
+```powershell
+.\.venv\Scripts\python.exe Licensing\issuer.py
+```
 
-- `Licensing/keys/development/` and `Licensing/keys/production/`: the private `.pem`
-  and matching public `.bin` files. They are not tied to a computer and remain
-  valid on the replacement machine. Store each private-key passphrase securely
-  and separately; it is not in Git or in the public key.
-- `Licensing/registry.db` and any other licensing registry databases: issuance
-  history and the signed license records used for support and re-export. Close
-  the issuer before copying a registry, or use a SQLite-aware backup.
-- `Licensing/Issued_licenses/*.lic`: retained exported copies of licenses. The
-  registry can re-export licenses recorded in it if those copies are missing.
-- `Development/license/license.lic`: the locally installed development license,
-  if needed. A machine-bound trial or perpetual license for the old computer
-  will not normally validate on the new one; issue a license for the new
-  machine ID. An unexpired demo license is not machine-bound.
+The four tabs correspond to sections 5–8. If the customer build already trusts
+your production key, go straight to [section 7](#7-issue-a-customer-license).
+For command-line options, append `--help` or `<command> --help`.
 
-Other ignored local project data includes `Development/db/`,
-`Development/backups/`, and `Development/live_logs/`. The repository's
-`Development/runtime_data/` JSON and ads are approved for Git tracking; commit
-their changes before relying on a new clone. Customer-installed runtime data
-still needs its own backup. Retain chosen historical backups separately; logs
-are optional for troubleshooting. Copy SQLite databases safely, including committed
-WAL data, using a SQLite-aware backup or after all connections are closed.
-Local `.env` files and credential or token files are also ignored if used; move
-only those needed, using appropriate security. `.venv/` is ignored and should be
-recreated and dependencies installed on the new computer. Generated build and
-release outputs are ignored and can be rebuilt or retained separately if needed.
+## 5. Generate a key pair
 
-On the new computer, restore the key files to their original folders and the
-registry to its intended location. Verify the key pair in the issuer, then
-apply the appropriate public key before running or building the POS. Keep the
-production private key and passphrase out of customer installations.
+First check whether the profile already has keys. On a replacement computer,
+[restore the original pair](#11-moving-to-another-developer-computer) before
+considering new keys.
 
-One production key pair normally serves all customers: the developer uses the
-same production private key to sign each customer's separate `.lic` containing
-their details and machine ID. The matching production public key is included in
-the POS build and verifies those licenses. A separate key pair per customer is
-not required. Use a different pair for testing.
+1. Open **Generate key pair** and select **Development** or **Production**.
+2. Enter a passphrase of at least 12 characters and generate the pair.
+3. Back up the private `.pem`, public `.bin` and passphrase as described in
+   [section 10](#10-backup-and-security).
 
-## Workflow
+The issuer disables generation if either key file exists. If one is missing,
+check your backups before proceeding.
 
-For customer machine binding, SelvamPOS hashes the firmware system UUID, or a
-motherboard serial fallback. It does not use an SSD or Windows installation ID.
-A second Windows installation on another SSD in the same physical PC normally
-accepts the existing license when its recorded identifier is unchanged. See
-[UUID/SMBIOS and license reuse](../Development/src/module_docs/licensing.md#uuid-and-smbios)
-before issuing a replacement after a hardware or OS change.
+## 6. Apply the trusted key
 
-Run commands from the repository root in Windows PowerShell using the project
-environment. Install the repository-root `requirements.txt` for full developer
-setup; licensing packages are supplied by its Development include.
+1. Open **Apply trusted key** and select the profile.
+2. Click **Verify key pair** and enter its passphrase.
+3. Compare the displayed key ID with the currently trusted IDs. To switch
+   keys, click **Apply trusted key** and confirm.
 
-1. **Generate a key pair.** Run the issuer:
+**Applying a key replaces the trusted keys** in
+[trusted_keys.py](../Development/src/modules/licensing/trusted_keys.py).
+Selecting a profile alone leaves them unchanged. Rebuild the application
+after switching keys. Licenses signed by a removed key will fail validation
+in the new build.
 
-   ```powershell
-   .\.venv\Scripts\python.exe Licensing\issuer.py
-   ```
+Before a [production build](../Deployment/README.md), make both public key
+files available. The build checks that they differ and that the application
+trusts the production key. Repeat this setup only when the trusted key changes.
 
-   In **Generate key pair**, select **Development** or **Production** and provide a
-   passphrase of at least 12 characters. The window creates the pair in
-   `Licensing/keys/development/` or `Licensing/keys/production/`. The tab shows
-   existing files and the public key ID; generation is disabled if either key
-   file exists. Verify the pair in **Apply trusted key**. It does not
-   overwrite existing keys. Preserve the pair; do not generate one per customer.
+## 7. Issue a customer license
 
-2. **Prepare the trusted key.** In **Apply trusted key**, select **Development** or **Production** to load its key paths, click **Verify key pair**, and enter the
-   passphrase. Review the displayed key ID and existing trusted key IDs, then
-   click **Apply trusted key** and confirm. This replaces the trusted-key
-   mapping in `Development/src/modules/licensing/trusted_keys.py` with the
-   selected public key. The tab’s information card shows which profile was
-   applied. If you select **No**, the card shows the trusted key IDs still in
-   use.
+1. In **Issue license**, enter the customer name and select the license type.
+   Supply the machine ID and final valid UTC date as required by
+   [section 2](#2-licensing-concepts).
+2. Select the intended registry and the private key matching the customer build.
+3. Issue the license and enter the key passphrase when prompted. The issuer
+   signs the license, records it and exports a `.lic` file to `Issued_licenses/`.
+4. Send only the customer's `.lic` file for import in the POS activation window.
 
-   Changing the selection alone does not change the trusted key:
-   verify and apply it.
-   Do this once for each key used by a given POS source configuration: use the
-   development pair for development testing; switch to the separate production pair
-   before building a customer release. Rebuild the customer application after
-   changing the trusted key. You do not need to repeat this for each customer
-   when issuing with the same key. Replacing the mapping removes previously
-   trusted keys; licenses signed by them will not validate in the new build.
-   The production executable build checks that the production public key
-   differs from the development public key, and that the configured
-   trusted key matches it. Both public key files must exist for this check.
-   This verifies configuration, not whether a developer correctly labelled the
-   keys. The customer application does not read the private key.
+The POS saves the accepted license as `<installation root>/license/license.lic`
+or `Development/license/license.lic` when running from source. The installed
+license and the developer's exported copy are independent.
 
-3. **Issue a customer license.** Run `issuer.py` again if the window is closed.
-   In **Issue license**, enter the customer name and the machine ID supplied by
-   the customer for a machine-bound license, select `PERPETUAL`, `TRIAL`, or
-   `DEMO`, and select the registry and the
-   private key corresponding to the public key trusted by the customer build.
-   For a trial or demo, select the final valid UTC date. Demo requires no machine
-   ID and can be copied to any computer until expiry. The issuer asks for the key
-   passphrase, signs and records the license, and exports a `.lic` file to
-   `Issued_licenses/`. Provide that file to the customer for activation.
+## 8. Check a license
 
-   A demo may be signed with the development or production private key, depending on
-   the POS application receiving it. Use the development private key when that POS
-   trusts the development public key; use the production private key when it trusts
-   the production public key. The license type does not select the signing key.
+In **Check license**, select the `.lic` and matching public `.bin` file.
+Click **Verify signature and dates**. The issuer checks the signature and
+validity dates using the current computer's clock.
 
-4. **Check a license when needed.** In **Check license**, select the `.lic` and
-   corresponding public `.bin`, then select **Verify signature and dates**.
-   The check uses the current computer's clock and displays the signed machine
-   ID when validation succeeds. It does not compare that ID with this computer
-   or establish that the license matches the customer's current machine.
+For a machine-bound license, compare the displayed signed machine ID with
+the customer's current activation window. The issuer does not make this
+comparison automatically.
 
-`issuer.py` also supports command-line operations, including exporting an
-existing license by ID. Run `issuer.py --help` for the available commands and
-`issuer.py <command> --help` for their options. `prepare_public_key.py` can also
-be run from the command line to print the verified public entry; the issuer's
-**Apply trusted key** tab provides the review and apply workflow.
+## 9. License registry and issued licenses
 
-For the license format, activation workflow, registry recovery, and replacement
-requests, see [licensing.md](../Development/src/module_docs/licensing.md).
+The issuer creates `registry.db` on first issuance unless you select another
+registry. It stores customer details, machine IDs and signed license records.
+`Issued_licenses/` holds exported copies. If a copy is lost, use its license ID
+to re-export the recorded license from the original registry.
+
+From the repository root, replace both placeholders with the recorded ID and
+a new output filename. Adjust the registry path if needed.
+
+```powershell
+.\.venv\Scripts\python.exe Licensing\issuer.py export --registry Licensing\registry.db --license-id "<license-id>" --output "Licensing\Issued_licenses\<filename>.lic"
+```
+
+See [license recovery and replacement](../Development/src/module_docs/licensing.md)
+if the original record is unavailable.
+
+## 10. Backup and security
+
+- **Keys** — Back up both key pairs. Losing a private key or its passphrase
+  prevents further signing with that key. Keep the issuer, private keys,
+  passphrases and registry off customer computers.
+- **Passphrases** — Restrict access to the local [`passphrases.md`](passphrases.md).
+  Keep an independently secured backup separate from the keys. Git ignores
+  this file. The [private export tool](../Gitignored_Files_Backup/README.md)
+  currently checks `Licensing/keys/passphrases.md` and skips `Licensing/passphrases.md`.
+- **Registries** — Close the issuer before copying each registry or use a
+  SQLite-aware backup. Loss of a registry removes access to its issuance
+  history and re-export records unless a backup is available.
+- **Support files** — Preserve issued licenses, customer configuration archives
+  and build records. Back up customer databases and runtime data separately.
+- **Exports** — The private export is unencrypted and replaced on each successful
+  run. Secure the external copy and verify that you can restore it.
+
+<a id="moving-to-another-developer-computer"></a>
+
+## 11. Moving to another developer computer
+
+1. Clone the project and recreate the Python environment. Follow the
+   [new-machine guide](../Gitignored_Files_Backup/README.md#restore-on-another-machine)
+   for other local project files.
+2. Restore the original key pairs to their profile folders. Retrieve the
+   passphrases from their separate backup. Signing keys can move between computers.
+3. Restore each registry and any retained `.lic` copies. Check that the issuer
+   points to the intended registry.
+4. Verify the key pair and compare the trusted key ID as described in
+   [section 6](#6-apply-the-trusted-key). Apply the key only if required.
+5. For local POS testing, check the new machine ID. A changed ID requires a
+   new TRIAL or PERPETUAL license. An unexpired DEMO license can move between
+   computers if the application trusts its signing key.

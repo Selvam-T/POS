@@ -1,440 +1,281 @@
-# Database Administration
+# SelvamPOS database administration
 
-This folder contains company-agnostic scripts used to create a fresh POS SQLite database and import product data.
+Use this guide to prepare a SQLite database for SelvamPOS, clean product data
+and verify the result. You will learn how to select the correct database,
+choose between a fresh setup and a catalogue update, and check that existing
+sales history survives a product replacement.
 
-## Folder Structure
+| What do you need to do? | Start here |
+|---|---|
+| Identify the database and input files | [1. Configure the workspace](#1-configure-the-workspace) |
+| Clean a product list or investigate rejected rows | [2. Prepare and validate the data](#2-prepare-and-validate-the-data) |
+| Set up a new store or rebuild a test database | [3. Create a fresh database](#3-create-a-fresh-database) |
+| Export, add or replace products while keeping sales | [4. Maintain an existing catalogue](#4-maintain-an-existing-catalogue) |
+| Update an older database | [5. Migrate categories and timestamps](#5-migrate-categories-and-timestamps) |
+| Check a database before use | [6. Verify the result](#6-verify-the-result) |
+| Clear test receipts and restart numbering | [7. Reset development receipt history](#7-reset-development-receipt-history) |
 
-```text
-Database_admin/
-  config/
-    .env.example              tracked template
-    .env                      local settings, ignored by Git
-  data/
-    imports/
-      products.csv
-    reports/
-      rejected_products.csv
-      product_validation_summary.txt
-    reference/
-      category_target_list.csv
-      product_list_clean.xlsx
-      product_list_MASTER.xls
-  database/
-    create_database.py
-    reset_database.py
-  tables/
-    create_category_table.py
-    create_product_list_table.py
-    create_user_table.py
-    create_receipt_tables.py
-    create_cash_outflows_table.py
-  users/
-    initialize_default_users.py
-  products/
-    import_products.py
-    export_products.py
-    replace_products.py
-  migration/
-    migrate_categories_to_table.py
-    stage_legacy_products.py
-    validate_legacy_products.py
-    migrate_legacy_products.py
-  audit/
-    verify_db_and_product_list.py
-    audit_database.py
-  legacy/
-    old maintenance scripts
-  setup_fresh_database.py
-```
+**For an operating store, work on a verified copy of the closed database.**
+Keep an untouched backup and record the original filename. A fresh setup
+creates empty transaction tables. Use section 4 for a catalogue replacement.
 
-`admin_lib.py` is the shared helper module used by the admin scripts. It centralizes config loading, database path resolution, CSV reading/writing, SQLite connection setup, and common product-cleaning helpers.
+## 1. Configure the workspace
 
-The `data` subfolders have distinct purposes:
+Use Python 3.12 and the [project environment](../Technical_Docs/Python_Environment/Python%20Environment.md#dependency-files).
+Keep `Database_admin/` alongside `Development/` because category validation
+imports the application's input rules. The administration scripts use the
+Python standard library. The automated tests also use pytest.
 
-- `imports` contains operational CSV input and the default product export used to prepare a later import.
-- `reports` contains generated validation summaries and rejected-row reports.
-- `reference` contains human-maintained spreadsheets and reference lists; administration scripts do not import these files automatically.
-
-## Dependencies
-
-The operational scripts use Python's standard library; no separate
-Database_admin requirements file is needed. For the full developer environment,
-including pytest used by the admin tests, run from the repository root:
+Start PowerShell at the repository root with the project environment active.
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Set-Location Database_admin
+if (-not (Test-Path config/.env)) {
+    Copy-Item config/.env.example config/.env
+}
 ```
 
-See the [dependency arrangement](../Technical_Docs/Environment/Python%20Environment.md#dependency-files).
-
-## Configuration
-
-Database settings live in:
-
-```text
-Database_admin/config/.env
-```
-
-On a new checkout, create it from the tracked template (from the repository root):
-
-```powershell
-Copy-Item Database_admin/config/.env.example Database_admin/config/.env
-```
-
-Do this only when `.env` does not already exist. Edit the local copy; never commit
-real credentials or machine-specific settings. Use unquoted values because the
-admin scripts read simple `KEY=value` lines. Relative paths resolve from
-`Database_admin/`. `DB_PATH` selects the database; `CSV_FILE_PATH` selects the
-product import/export CSV.
-
-Default database file for the current POS application:
-
-```text
-../Development/db/Anumani.db
-```
-
-The admin scripts are configurable, but the current POS application expects `Anumani.db`. To use a different company-specific file later, update both Database_admin config and the POS application database config.
+Run all remaining commands from `Database_admin/`. Edit the local, Git-ignored
+`config/.env` using unquoted `KEY=value` lines. The defaults are:
 
 ```properties
-DB_PATH=../Development/db/CustomerName.db
+DB_PATH=../Development/db/Anumani.db
 CSV_FILE_PATH=data/imports/products.csv
 ```
 
-## Product CSV
+[admin_lib.py](admin_lib.py) resolves these paths relative to `Database_admin/`.
+Check the resolved paths before running any command that writes data.
 
-Place the import file here:
-
-```text
-Database_admin/data/imports/products.csv
+```powershell
+python -c "from admin_lib import db_path, products_csv_path; print(db_path()); print(products_csv_path())"
 ```
 
-Required headers:
+The application selects its database separately through `DATABASE_FILENAME`
+in [Development/src/config.py](../Development/src/config.py). When testing a
+prepared database, confirm the application opens the intended copy. Commands
+that take explicit `--db` or `--csv` paths use those arguments for their inputs.
+
+## 2. Prepare and validate the data
+
+### 2.1. Category master
+
+Fresh setup reads **`Master_data/category_target_list.csv`**. The setup script
+has no category path option. If your approved CSV is in `data/reference/`,
+place a copy at the expected path before starting. The following example
+shows the minimum categories. Include every category used by your products.
+
+```csv
+category
+Other
+Vegetable
+```
+
+Use exactly one column named `category`. Names must pass the application's
+validation rules and be unique regardless of case. Keep the protected names
+`Other` and `Vegetable`. Exclude blank names and the `--Select Category--` placeholder.
+
+### 2.2. Product CSV
+
+Provide all eight headers in the configured import file. The example shows
+one row with optional values left blank.
 
 ```csv
 product_code,name,category,supplier,selling_price,cost_price,unit,last_updated
+123,Apple,Other,,2.00,,Each,
 ```
 
-Required fields:
+| Field | Validation and cleanup |
+|---|---|
+| `product_code` | Required, 1–15 characters. Preserve leading zeros. Duplicate codes are rejected regardless of case. |
+| `name` | Required and unique after trimming and case-insensitive comparison. A name longer than 40 characters produces a warning. |
+| `selling_price` | Required, numeric and nonnegative. |
+| `category` | Blank becomes `Other`. The import resolves names to existing category IDs. |
+| `supplier`, `unit` | Blank supplier stays blank. Blank unit becomes `Each`. |
+| `cost_price` | Optional. Invalid values generate a warning and are cleared. |
+| `last_updated` | Blank uses the migration time. Both `YYYY-MM-DD HH:MM:SS` and `YYYY-MM-DDTHH:MM:SS` are accepted and stored with a space. Invalid dates are rejected. |
 
-```text
-product_code
-name
-selling_price
+### 2.3. Validate before writing
+
+```powershell
+python migration/validate_legacy_products.py
 ```
 
-Optional fields:
+Check `data/reports/product_validation_summary.txt` and
+`data/reports/rejected_products.csv`. Correct the source CSV and repeat the
+check. A rejected row blocks the import. Missing files, empty input or missing
+headers can stop staging before new reports are written.
 
-```text
-category
-supplier
-cost_price
-unit
-last_updated
-```
+CSV validation alone cannot confirm that the target database contains the
+required categories. Check them separately before importing.
 
-`last_updated` is stored as `YYYY-MM-DD HH:MM:SS`. CSV validation accepts both
-that form and the legacy `YYYY-MM-DDTHH:MM:SS` form, then normalizes valid
-values to the space-separated storage form before replacement. The POS Product
-Menu formats the stored value separately for display, such as
-`09 Mar 2026  03:45 pm`.
+## 3. Create a fresh database
 
-To inspect or normalize an existing database explicitly:
+Confirm the category master and product CSV exist and the target database
+path is unused. Run [setup_fresh_database.py](setup_fresh_database.py).
 
-```bash
-python migration/normalize_product_timestamps.py --db ../Development/db/Anumani.db --check-only
-python migration/normalize_product_timestamps.py --db ../Development/db/Anumani.db --confirm NORMALIZE-PRODUCT-TIMESTAMPS
-```
-
-## Main Setup
-
-Run from `Database_admin`:
-
-```bash
+```powershell
 python setup_fresh_database.py
 ```
 
-If an old development database still exists and should be moved to a timestamped backup first:
+1. `database/` creates the SQLite file. Normal setup refuses an existing file.
+2. `tables/` creates the user table and `users/` initializes the admin and staff accounts.
+3. Setup loads `Category` and creates `Product_list` with a required category
+   reference, followed by the receipt, item, payment and cash movement tables.
+4. `migration/` stages and validates products, resolves category names and
+   inserts the rows. `audit/` checks the resulting database.
 
-```bash
+**If setup stops**, check the error and inspect the target file. Earlier
+stages may already have created tables. Correct the inputs and choose a new
+unused path, or rebuild only if the partial database is disposable.
+
+### 3.1. Rebuild a development database
+
+Close SelvamPOS and confirm `DB_PATH` again. Only use this command when you
+intend to start over with new users, products and empty transaction tables.
+
+```powershell
 python setup_fresh_database.py --reset
 ```
 
-The setup script runs these steps in order:
+The script renames the existing file to `<name>_backup_<YYYYMMDD_HHMMSS>.db`
+in the same directory before creating a new file. Preserve an independent
+backup in case a later setup stage fails.
 
-1. Create the configured SQLite database file.
-2. Create `users`.
-3. Initialize default `admin` and `staff` users.
-4. Validate the category master CSV and create `Category`.
-5. Create `Product_list` with its required Category foreign key.
-6. Create `receipts`, `receipt_items`, and `receipt_payments`.
-7. Create `cash_outflows`.
-8. Stage `data/imports/products.csv` in memory.
-9. Validate and clean staged products in memory.
-10. Resolve category names to IDs and migrate products.
-11. Run database audit.
+## 4. Maintain an existing catalogue
 
-If validation fails, the process stops and writes inspection files under `data/reports/`.
+### 4.1. Export or add products
 
-```text
-data/reports/rejected_products.csv
-data/reports/product_validation_summary.txt
+- `python products/export_products.py` writes `data/imports/product_export.csv`.
+  Use `--out` to select another destination. The export uses readable category names.
+- `python products/import_products.py` inserts the validated rows from the
+  configured CSV into the existing catalogue. Supply new products only.
+  Existing codes or names can cause a uniqueness error. For a complete
+  replacement, follow section 4.2.
+
+### 4.2. Replace the entire product list
+
+Use a complete working copy of the closed store database and a complete CSV.
+Products omitted from the file will disappear from the working catalogue.
+Keep the original store database unchanged during verification.
+
+Set the paths once in PowerShell. Replace the example filenames with your own.
+
+```powershell
+$db = 'C:\work\store_working.db'
+$csv = 'C:\work\products_cleaned.csv'
+$reports = 'C:\work\validation_reports'
+python products/replace_products.py --db $db --csv $csv --report-dir $reports --check-only
 ```
 
-Fix `data/imports/products.csv`, then rerun `setup_fresh_database.py`.
+**Check-only validates the CSV and writes reports.** It returns before opening
+the database. Review both reports in `$reports`, verify the working copy and
+confirm that its `Category` table contains every category in the CSV.
 
-## Category Table Migration
+After confirming the independent backup, run the replacement.
 
-The controlled migration from the legacy category JSON/text model uses:
-
-```text
-Database_admin/data/reference/category_target_list.csv
+```powershell
+python products/replace_products.py --db $db --csv $csv --report-dir $reports --confirm REPLACE-PRODUCT-LIST
 ```
 
-The CSV must have exactly one header:
+The script checks the category schema and resolves category IDs before deleting
+products. It replaces `Product_list` in one transaction, checks required fields,
+row counts, duplicate groups and the unique `uq_product_name_nocase` index.
+It compares row counts in other tables and rolls back on failed transaction
+checks. Continue to [section 6](#6-verify-the-result) before using the copy.
 
-```csv
-category
+## 5. Migrate categories and timestamps
+
+Use these commands only for older databases that need the corresponding
+change. Keep a verified backup of the database and any original category JSON.
+The scripts in `legacy/` are historical utilities outside this workflow.
+
+### 5.1. Convert text categories to category IDs
+
+For a database with `Product_list.category` and no `Category` table, point
+`DB_PATH` to a working copy. Run a read-only preflight with the approved CSV.
+
+```powershell
+python migration/migrate_categories_to_table.py --csv Master_data/category_target_list.csv --preflight
 ```
 
-Every data cell must be nonblank and pass the application's category-name
-validation. Names must be unique case-insensitively. `Other` and `Vegetable`
-are required protected categories. The UI-only `--Select Category--`
-placeholder must not appear in the CSV.
+Resolve missing category names before proceeding. The first write command
+maps blank or NULL categories to `Other` and creates and populates `Category`.
 
-Run the read-only preflight first:
-
-```bash
-python migration/migrate_categories_to_table.py --preflight
+```powershell
+python migration/migrate_categories_to_table.py --csv Master_data/category_target_list.csv
 ```
 
-Preflight validates the complete CSV and audits every legacy
-`Product_list.category`. Blank or NULL product categories are permitted at
-this stage because the write phase maps them to `Other`. Any other product
-category absent from the validated CSV stops the migration without writes.
+Verify the populated categories against the CSV. Once every product maps to
+a category, convert the product table.
 
-After a verified database and JSON backup, run:
-
-```bash
-python migration/migrate_categories_to_table.py
-```
-
-The write phase uses one transaction to:
-
-1. map blank or NULL `Product_list.category` values to `Other`;
-2. create `Category`; and
-3. populate it from the validated CSV.
-
-`Category.name` is unique case-insensitively. `Other` and `Vegetable` receive
-`is_protected = 1`; all other imported categories receive `0`.
-
-This first migration stage prepares Category and legacy product text for the
-foreign-key conversion. It does not change `receipt_items.category`.
-
-After Steps 2–7 have been verified, run the Product_list foreign-key
-migration:
-
-```bash
+```powershell
 python migration/migrate_product_category_fk.py
 ```
 
-This migration performs Steps 8–10 in one transaction:
+The conversion rebuilds `Product_list` with a required `category_id` foreign
+key. It checks retained product values and foreign keys and rolls back if a
+product cannot be resolved. Historical `receipt_items.category` remains text.
+Fresh databases already use category IDs.
 
-1. adds a temporary `Product_list.category_id`;
-2. maps every legacy category name to `Category.category_id`;
-3. stops and rolls back if any product is unresolved;
-4. rebuilds `Product_list` without the legacy category text column;
-5. requires `category_id`; and
-6. enforces `ON UPDATE RESTRICT` and `ON DELETE RESTRICT`.
+### 5.2. Normalize existing product timestamps
 
-Before dropping the legacy table, the migration compares all retained product
-values between the old and rebuilt tables. It also restores the
-`idx_product_code_nocase` index and runs SQLite foreign-key verification.
-
-The POS repositories, cache, menus, exports, administration tools, and tests
-now use `category_id` plus Category joins. Product CSV exports intentionally
-emit readable category names, and imports resolve those names back to IDs.
-
-`receipt_items.category` remains unchanged historical text and never receives
-a Category foreign key.
-
-## Rebuilding With A New Product CSV
-
-For development or a full customer database rebuild, replace:
-
-```text
-Database_admin/data/imports/products.csv
-```
-
-Then run:
-
-```bash
-python setup_fresh_database.py --reset
-```
-
-This creates a fresh database from the new CSV. Existing transaction data is not preserved:
-
-- receipt tables become empty.
-- cash outflows become empty.
-- users are reinitialized.
-- products are loaded from the new CSV.
-
-Do not use `--reset` casually on a production database. Production product updates should use a safer update/import process that preserves receipts and operational history.
-
-## Replacing Only Product_list
-
-`products/replace_products.py` is the guarded production-catalog workflow. It requires explicit database and CSV paths and does not use the configured default database implicitly.
-
-Always work on a complete copy of the closed production database. Validate first:
+Set `$db` to the working copy. Inspect the results of the first command
+before running the second.
 
 ```powershell
-python products/replace_products.py `
-  --db "C:\path\to\Anumani_working_YYYYMMDD.db" `
-  --csv "C:\path\to\products_cleaned.csv" `
-  --report-dir "C:\path\to\validation_reports" `
-  --check-only
+$db = 'C:\work\store_working.db'
+python migration/normalize_product_timestamps.py --db $db --check-only
 ```
-
-Review `rejected_products.csv` and `product_validation_summary.txt`. Replacement is blocked if validation rejects any row.
-
-After validation and independent backup confirmation, run the replacement with the exact confirmation phrase:
 
 ```powershell
-python products/replace_products.py `
-  --db "C:\path\to\Anumani_working_YYYYMMDD.db" `
-  --csv "C:\path\to\products_cleaned.csv" `
-  --report-dir "C:\path\to\validation_reports" `
-  --confirm REPLACE-PRODUCT-LIST
+python migration/normalize_product_timestamps.py --db $db --confirm NORMALIZE-PRODUCT-TIMESTAMPS
 ```
 
-The command:
+## 6. Verify the result
 
-1. validates the complete CSV before opening a write transaction.
-2. opens the explicitly named existing database.
-3. verifies the database uses the `Category` and `Product_list.category_id`
-   foreign-key schema.
-4. records all non-`Product_list` table row counts.
-5. begins one immediate transaction.
-6. resolves every CSV category name to an existing `Category.category_id`.
-7. deletes only `Product_list` rows.
-8. inserts the complete validated catalog using the resolved category IDs.
-9. ensures `uq_product_name_nocase` exists as a unique `NOCASE` index.
-10. verifies required fields, row count, and duplicate groups.
-11. verifies that unrelated table row counts did not change.
-12. commits only after every check succeeds; otherwise it rolls back.
-
-This command does not create a missing database and does not reset users, receipts, payments, receipt counters, or cash outflows. Row-count preservation is an additional guard; the pre-migration backup remains the authoritative rollback.
-
-After replacement, run the full audit against the same explicit working-copy path:
+Run the audit against the configured database or explicitly name the working
+copy. Choose the command that matches your target.
 
 ```powershell
-python audit/verify_db_and_product_list.py `
-  --db "C:\path\to\Anumani_working_YYYYMMDD.db"
+# Database selected by config/.env
+python audit/verify_db_and_product_list.py
+
+# Working copy selected in section 4 or 5
+python audit/verify_db_and_product_list.py --db $db
 ```
 
-## Product Rules
+Review the audit for blank or duplicate product identifiers, the unique
+name index and timestamp errors. For a catalogue replacement, compare the
+product count with the accepted CSV rows and check existing receipts, users
+and cash movements against the original.
 
-### Approved Product Identity Policy
+Run [SelvamPOS](../Development/README.md) against a disposable test copy
+to avoid adding test transactions to a release database.
 
-The approved target policy is:
+- Confirm login, cache loading, barcode lookup, category selection and prices.
+- Check that adding or renaming a product to a duplicate name fails. Updating
+  other fields while retaining the product's own name should succeed.
+- Hold and resume a sale, void an unpaid receipt and complete a paid sale.
+  Verify receipt items, payment details and receipt history.
+- Record a test cash movement and verify its report. If a check fails,
+  keep the original database in service while investigating the working copy.
 
-- `product_code` is the permanent product identity and the key used for database updates.
-- `product_code` is `TEXT`, not integer.
-- `product_code` is the primary key.
-- blank or duplicate product codes are rejected.
-- one-character product codes are allowed because some customer products have no barcode and are retrieved by short shortcut codes.
-- `Product_list.name` is required and must not be `NULL`, empty, or whitespace-only.
-- product names must be unique using a trimmed, case-insensitive comparison.
-- the database, CSV migration validator, and POS application must enforce the same product-name policy.
+See the [table reference](../Development/src/module_docs/db_tables_explained.md)
+and [system overview](../Technical_Docs/Architecture/SelvamPOS_System_Overview.md)
+for expected records and workflows.
 
-The database target combines separate constraints:
+## 7. Reset development receipt history
 
-- `NOT NULL` prevents a null product name.
-- `CHECK(trim(name) <> '')` prevents an empty or whitespace-only product name.
-- the unique `uq_product_name_nocase` index prevents case-insensitive duplicate product names.
-- CSV and application inputs must be trimmed before storage so leading or trailing whitespace cannot bypass the intended policy.
+**This command drops receipt history without a confirmation prompt.** Close
+SelvamPOS, verify that `DB_PATH` points to a disposable development database
+and save any test data you need before running it.
 
-`product_code`, not `name`, remains the row identity. Product-name uniqueness is required because the current name-search interfaces use a displayed name to resolve a product.
-
-### Migration Policy
-
-Before changing `Product_list`, migration must validate the complete CSV:
-
-- duplicate product codes are rejected case-insensitively.
-- duplicate product names are rejected after trimming and case-insensitive normalization.
-- blank product codes and blank product names are rejected.
-- blank category becomes `Other`.
-- blank unit becomes `Each`.
-- blank supplier stays blank.
-- blank cost price stays blank.
-- blank last updated gets a migration timestamp.
-- invalid or blank selling price rejects the row.
-
-Migration is all-or-nothing. If any row is rejected, the validator must produce the rejection report and abort before deleting or inserting product rows. It must not silently retain the first duplicate and discard later occurrences.
-
-Production catalog replacement must operate on a complete backup copy of the production database, replace only `Product_list` inside one transaction, preserve all other tables, and roll back on failure. A full fresh-database reset is not part of the product-only production workflow.
-
-### Application Policy
-
-- Product Add rejects a name already assigned to another product.
-- Product Update permits the current product to retain its own name.
-- Product Update rejects changing a name to one assigned to another product.
-- `PRODUCT_CACHE` remains keyed by normalized `product_code`.
-- name completers continue to display a stable unique list.
-
-### Phase 2 Implementation Status
-
-The schema creator, CSV migration validator, database audit, product-only replacement command, automated tests, and this administration guide implement the approved policy. The active production database is not changed by the repository update; it must still go through the separately controlled catalog-cleaning, working-copy replacement, audit, application test, deployment, and rollback phases.
-
-## Receipt Counters
-
-`receipt_counters` is created by the POS application at runtime in:
-
-```text
-Development/src/modules/db_operation/receipt_numbers.py
-```
-
-`Database_admin` does not preload receipt counters.
-
-## Legacy Scripts
-
-Old migration/drop helper scripts were moved to:
-
-```text
-legacy/
-```
-
-Fresh database setup should use corrected create scripts and `setup_fresh_database.py`, not legacy migration scripts.
-
-For development only, to clear receipt test transactions and reset receipt numbering:
-
-```bash
+```powershell
 python tables/reset_receipt_history.py
 ```
 
-This clears:
-
-```text
-receipts
-receipt_items
-receipt_payments
-receipt_counters
-```
-
-It does not clear `Product_list`, `users`, or `cash_outflows`.
-
-## Post-Setup POS Checks
-
-After setup, run the POS application and check:
-
-- POS starts without database errors.
-- `PRODUCT_CACHE` loads.
-- product code/barcode lookup works.
-- the product audit reports no duplicate product names.
-- the database rejects a case-insensitive duplicate product name.
-- Product Menu blocks adding or renaming a product to a duplicate name.
-- Product Menu allows a product to retain its own unique name while other fields are updated.
-- paid receipts save.
-- `receipt_items` save.
-- receipt history retrieves.
-- hold/cancel flows work.
-- cash outflows save and report correctly.
+The script drops `receipt_payments`, `receipt_items`, `receipts` and
+`receipt_counters`, then recreates the receipt tables. SelvamPOS creates
+[receipt counters](../Development/src/modules/db_operation/receipt_numbers.py)
+at runtime. Products, users and `cash_outflows` remain, so earlier cash
+movements can still appear in reports after the receipt reset.

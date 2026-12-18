@@ -95,6 +95,7 @@ id_ecdsa
 .aws/
 /Licensing/Issued_licenses/*
 !/Licensing/Issued_licenses/.gitkeep
+/Licensing/passphrases.md
 /Licensing/keys/*
 !/Licensing/keys/.gitkeep
 !/Licensing/keys/development/

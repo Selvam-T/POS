@@ -1,169 +1,106 @@
-# Running and developing SelvamPOS on Linux
+# Developing and testing SelvamPOS on Linux
 
-Linux can be used to edit, test, and run the Python source with suitable
-dependencies and a valid DEMO license. The current Windows installer cannot run
-natively on Linux, and machine-bound licensing is implemented for Windows only.
-These are separate limitations; the source application is not wholly Windows-only.
+**Windows is the primary development and build platform.** Use Ubuntu only
+as an alternative for source development and testing when the Windows
+development environment is unavailable.
 
-## What works and what is restricted
+Run SelvamPOS from Python source on Ubuntu. The current build scripts require
+Windows, and the Windows installer and executable cannot run natively on Linux.
+A native Linux build is a future offering. Use the
+[Windows deployment guide](../../Deployment/README.md) for current releases.
 
-| Activity | Current position |
-|---|---|
-| Edit Python, Qt `.ui` files, assets, and documentation | Supported development work on Linux. |
-| Run applicable unit tests | Possible with the required dependencies; Windows-specific tests do not establish Linux compatibility. |
-| Launch the Python source | Possible with a working desktop/Qt environment, database, trusted public key, and valid DEMO license. |
-| Use a TRIAL or PERPETUAL license | Requires a Windows machine ID under the current implementation. |
-| Run `SelvamPOS-Setup-*.exe` or the packaged Windows EXE | Not native Linux applications; execute them inside Windows, including a Windows guest VM. |
-| Build the existing Windows release | Use Windows. The project build scripts explicitly reject non-Windows platforms. |
-| Deploy Linux as a customer production platform | Requires separate licensing, packaging, UI, and hardware validation work. |
+To test the application on Ubuntu, you need a **signed, unexpired DEMO license**.
+If activation shows a blank machine ID, you can still import it.
 
-Python source and Qt interfaces can run on multiple platforms, but that does not
-make a bundled Windows application portable. PyInstaller packages for the build
-OS; it is not a cross-compiler. See the [PyInstaller manual](https://www.pyinstaller.org/en/stable/).
-Two virt-viewer screens do not change the guest OS or the licensing implementation.
+1. [Understand the two activation issues](#1-why-activation-opens-with-a-blank-machine-id)
+2. [Prepare Ubuntu and the test data](#2-prepare-ubuntu-and-the-test-data)
+3. [Run SelvamPOS and import the DEMO license](#3-run-selvampos-and-import-the-demo-license)
+4. [Test the application](#4-what-to-test-on-ubuntu)
+5. [Troubleshoot startup problems](#5-troubleshooting)
+6. [Review future Linux build requirements](#6-future-linux-build)
 
-## Why activation opens with a blank machine ID
+## 1. Why activation opens with a blank machine ID
 
-Starting the source on Linux without a license involves two independent conditions:
+Two independent conditions explain what you see on a fresh checkout.
 
-1. **The license is missing.** Source execution resolves the license path to
-   `Development/license/license.lic`. If that file is absent, validation returns
-   `MISSING`, and startup opens activation instead of proceeding to login.
-2. **The machine-ID provider supports Windows only.** It checks `sys.platform`
-   before querying hardware. Linux returns `UNSUPPORTED_PLATFORM`; no ID is
-   generated. Activation leaves the field blank, disables **Copy Machine ID**,
-   and displays the identifier warning. **Import license** remains available.
+| Symptom | Cause | What to do |
+|---|---|---|
+| Activation opens before login | The local license at `Development/license/license.lic` is missing. Git excludes this file. | Obtain a signed DEMO license and import it in section 3. |
+| The machine ID is blank and **Copy Machine ID** is disabled | The [machine ID provider](../../Development/src/modules/licensing/machine_id.py) supports Windows only. | Leave the field blank. **Import license** remains available. |
 
-The Windows provider queries `Win32_ComputerSystemProduct.UUID`, with a fallback
-to `Win32_BaseBoard.SerialNumber`, through Windows PowerShell/CIM. Linux does not
-use that provider. Installing PowerShell on Linux does not implement a Linux
-machine-ID source or remove the explicit platform check.
+TRIAL and PERPETUAL licenses require a matching Windows machine ID. A DEMO
+license has no machine binding. The [validator](../../Development/src/modules/licensing/validator.py)
+checks its signature and validity dates without requesting a machine ID.
+Development mode still requires a valid license and a user login.
 
-The UUID is a firmware system identifier, not a disk or Windows installation ID.
-See [UUID, SMBIOS, and license reuse](../../Development/src/module_docs/licensing.md#uuid-and-smbios)
-for its origin, the hashed SelvamPOS ID, SSD/reinstall behavior, and VM exceptions.
-Linux may expose firmware information through other interfaces, but this project
-does not currently implement a Linux provider for it.
+## 2. Prepare Ubuntu and the test data
 
-The controller checks trusted keys first, validates the license, and only then
-permits database validation, login, and POS-window creation. Missing or invalid
-trusted-key configuration is a separate startup error. `PRODUCTION_MODE=False`
-does not bypass licensing or authentication in the current code.
-
-Relevant implementation:
-
-- [config.py](../../Development/src/config.py): development and packaged license paths.
-- [startup_controller.py](../../Development/src/modules/runtime/startup_controller.py): license, login, and window order.
-- [machine_id.py](../../Development/src/modules/licensing/machine_id.py): platform check and Windows identifier queries.
-- [activation_dialog.py](../../Development/src/modules/licensing/activation_dialog.py): blank field, warning, and disabled copy button.
-- [validator.py](../../Development/src/modules/licensing/validator.py): signature, dates, license type, and machine matching.
-
-## Use a DEMO license for Linux development
-
-A DEMO license is signed and time-limited, but is not machine-bound. Its signed
-`machine_id` field must be `null`. After verifying its signature, fields, and UTC
-dates, the validator returns `VALID` without calling the machine-ID provider.
-Therefore an unavailable Linux machine ID does not block a valid DEMO license.
-
-1. Have the developer issue a **DEMO** license using the issuer described in
-   [Licensing/README.md](../../Licensing/README.md). No machine ID is required.
-2. Ensure the POS trusts the matching public key and key ID in
+1. **Set up Python.** Open a terminal in an Ubuntu desktop session. Follow
+   [Ubuntu VM setup](../Python_Environment/Python%20Environment.md#5-ubuntu-vm-setup)
+   through `python -m pip check`. Create a Linux virtual environment in the
+   repository root. A Windows `.venv` cannot be reused.
+2. **Prepare a test database.** Check `DATABASE_FILENAME` in
+   [config.py](../../Development/src/config.py). Place a disposable test database
+   with that name in `Development/db/`. Use the
+   [database administration guide](../../Database_admin/DB_administration.md)
+   to prepare one if needed. Keep the tracked files in `Development/runtime_data/`.
+3. **Review device settings.** For single-screen UI testing, set
+   `PRINTER_ENABLED=False`, `CASH_DRAWER_ENABLED=False` and
+   `CUSTOMER_DISPLAY_MODE='same_screen'` in the test checkout. This places
+   the cashier and customer windows on one monitor.
+4. **Obtain a DEMO license.** In the [license issuer](../../Licensing/README.md#7-issue-a-customer-license),
+   choose **DEMO**, leave the machine ID blank and select an expiry date.
+   The signing key must match the public key in this checkout's
    [trusted_keys.py](../../Development/src/modules/licensing/trusted_keys.py).
-   The development/production key profile and the DEMO license type are separate
-   choices; the signing key must match the key trusted by this checkout.
-3. Start the source application and choose **Import license** in activation,
-   even though its machine-ID field is blank. The verified license is saved to
-   `Development/license/license.lic`.
-4. Continue through normal login. Subsequent launches validate the saved license;
-   an expired DEMO must be renewed through the issuer.
+   Transfer only the issued `.lic` file to the test machine. If the trusted
+   key is missing, resolve that before launching the application.
 
-No licensing-code change is needed for this route when the correct trusted key
-is already configured. Changing the type of an existing TRIAL license to DEMO by
-editing its JSON will invalidate its signature. Issue a correctly signed license
-instead. Keep the private signing key and passphrase out of the POS checkout used
-as a client; only the public verification key and issued license are needed there.
+## 3. Run SelvamPOS and import the DEMO license
 
-## Prepare and launch the source on Ubuntu
-
-Use a separate Linux checkout and Linux `.venv`; do not copy a Windows virtual
-environment. The [environment guide](../Environment/Python%20Environment.md)
-records Python 3.12.3 for Ubuntu and 3.12.10 for Windows. Use Python 3.12 for the
-documented Linux setup; the Windows release baseline remains separate.
-
-From a graphical Ubuntu desktop terminal, with Python 3.12 installed:
+From the repository root, run the following commands in an Ubuntu desktop terminal.
 
 ```bash
-sudo apt update
-sudo apt install python3.12-venv libxcb-xinerama0
-cd /path/to/POS_dev
-python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m pip check
+cd Development/src
+python main.py
 ```
 
-The root requirements file includes application/build manifests plus pytest,
-pyserial, and pyusb. These tools install on the Linux developer machine; they do
-not make the Windows release scripts or machine-ID provider Linux-compatible.
-See the [dependency arrangement](../Environment/Python%20Environment.md#dependency-files).
+1. When activation opens, select **Import license** even if the machine ID
+   warning is visible.
+2. Choose the signed DEMO `.lic` file. SelvamPOS saves the accepted license
+   as `Development/license/license.lic`.
+3. Sign in with a user account from the test database. Confirm that the main
+   sales window opens.
 
-Create `.venv` once per checkout; on later sessions activate the existing one.
-Ubuntu package names and additional Qt libraries depend on the distribution and
-installed Qt wheel. `libxcb-xinerama0` resolved a missing XCB dependency in the
-recorded Ubuntu setup; it is not a guarantee that every required system library
-is present. Python's [venv documentation](https://docs.python.org/3.12/library/venv.html)
-explains why environments should be recreated rather than copied.
+Later launches reuse the saved license. If it expires, issue and import a new
+DEMO license. Editing an existing license invalidates its signature.
 
-Before launching:
+## 4. What to test on Ubuntu
 
-- Restore a development database under `Development/db/<DATABASE_FILENAME>`.
-  Databases and local `.lic` files are ignored by Git; use the
-  [private export guide](../../Gitignored_Files_Backup/README.md) to transfer them.
-  Committed runtime JSON/ads under `Development/runtime_data/` come from Git.
-  Use disposable development data rather than a live customer's database.
-- Arrange the signed DEMO license and matching trusted public key as above.
-- Review hardware settings in [config.py](../../Development/src/config.py).
-  For local UI work, use `PRINTER_ENABLED=False`, `CASH_DRAWER_ENABLED=False`,
-  and `CUSTOMER_DISPLAY_MODE='same_screen'` to avoid sending commands
-  to production hardware. These are settings to review, not changes made by
-  this guide. `same_screen` means separate cashier and customer windows on one
-  monitor. Use `'second_screen'` to exercise an available second monitor.
+- **Sales and data** — Look up a product, hold and resume a sale, complete
+  a test payment and compare the saved receipt with the sales report.
+- **Interface** — Check navigation, dialog layout and the customer display.
+  With a second monitor, try `CUSTOMER_DISPLAY_MODE='second_screen'`.
+- **Code changes** — Run relevant platform-independent tests and check
+  database operations against disposable data.
 
-Run from the repository root in the activated environment:
+Repeat release checks on Windows with the packaged application and target
+hardware. Pay particular attention to scanner timing, display scaling, date
+formatting, receipt printing and cash drawer operation.
 
-```bash
-python Development/src/main.py
-```
+## 5. Troubleshooting
 
-Installing pip dependencies does not supply a license, database, desktop session,
-or Windows build tools. The [Windows deployment guide](../../Deployment/README.md)
-remains the reference for packaging customer Windows releases.
-
-## Troubleshooting and limits
-
-| Symptom | Explanation / next step |
+| Symptom | Next check |
 |---|---|
-| Linux offers to find an app for a Windows/EFI `.exe` | Run the installer inside Windows; use Python source for Linux development. |
-| Activation says the machine identifier is unavailable | Expected with the current Linux provider. Import a valid DEMO license. |
-| Unknown key, invalid signature, expired, or not-yet-valid license | Check the signed license, matching trusted public key, and system clock. DEMO still requires these checks. |
-| Database Not Found after activation | Restore the configured database. Startup does not silently create an empty business database. |
-| Qt XCB/plugin error or `Aborted (core dumped)` | Inspect missing system libraries as described in the environment guide. `pip check` alone does not verify Qt's OS libraries. |
-| Keyboard/scanner import or listener fails | Check the desktop session and pynput backend. Under X11, an X server and valid `DISPLAY` are required; Wayland/Xwayland has input-monitoring limitations. |
+| Startup stops before activation | Check the trusted public key and key ID. The [startup controller](../../Development/src/modules/runtime/startup_controller.py) checks key configuration first. |
+| License import fails | Confirm the license type is DEMO, the signing key matches, and the system clock falls within the signed validity period. |
+| Database missing after activation | Verify the configured filename and restore the test database in `Development/db/`. |
+| Qt reports an XCB plugin error | Follow the [Qt troubleshooting steps](../Python_Environment/Python%20Environment.md#6-troubleshooting). Python package checks cannot detect missing desktop libraries. |
+| Keyboard or scanner input fails | Test in a graphical desktop session. Check `DISPLAY` under X11 and review [pynput limitations](https://pynput.readthedocs.io/en/latest/limitations.html) under Wayland. |
 
-See the upstream [Qt X11 requirements](https://doc.qt.io/archives/qt-5.15/linux-requirements.html)
-and [pynput platform limitations](https://pynput.readthedocs.io/en/latest/limitations.html).
-Run UI/scanner checks from a desktop session; a headless or SSH test does not
-reproduce normal keyboard and monitor behavior. Do not assume Windows VM results
-prove Linux behavior, or vice versa.
+## 6. Future Linux build
 
-Linux development can cover business logic, database work, license validation,
-and much of the UI. Real barcode timing, display placement/scaling, date formatting,
-printer output, and cash-drawer operation still need platform-specific checks.
-Passing unit tests does not certify full Linux production support. This guide
-was checked against the repository source; it does not record a new Linux
-execution test.
-
-Native Linux customer distribution would need a defined Linux machine-ID policy
-and matching issuer/validator support, a Linux packaging process, system-library
-requirements, and end-to-end hardware tests. Those changes are not implemented
-by this documentation.
+A native Linux release will require a Linux packaging process, documented
+system dependencies, support for machine-bound licensing and end-to-end tests
+with customer hardware. Running the Python source with a DEMO license covers
+development and testing only.

@@ -2,12 +2,17 @@
 ## Project: Point of Sale (POS) System for Standalone Store
 * **Platform**: Windows-based embedded desktop all-in-one PC with secondary customer-facing display
 * **Database**: SQLite
-* **Prepared by**: Selvam / Vijay
+* **Prepared by**: Selvam
 * **Date**: 2 Oct 2025
 
 ---
 
 ## 1. Introduction
+Sections 2–4 preserve the original business requirements from 2 October 2025.
+See [Section 5 – How SelvamPOS has evolved](#5-how-selvampos-has-evolved)
+for changes to those requirements, features added later and items that still
+need confirmation before they can be treated as available.
+
 The POS system is intended to streamline sales transactions at a retail store.  
 The system will allow the cashier to scan items, accept different forms of payment, capture transaction details, and optionally print receipts.  
 It will integrate with hardware devices such as barcode readers, receipt printers, a cash drawer, and potentially a digital weighing machine.
@@ -127,3 +132,33 @@ It will integrate with hardware devices such as barcode readers, receipt printer
 
 * **Stock Alerts**
     * Products with StockQuantity ≤ MinimumStockThreshold.
+
+---
+
+## 5. How SelvamPOS has evolved
+
+Comparison reviewed on 18 December 2026. The original requirements describe
+the proposed system. Use the [system overview](../Architecture/SelvamPOS_System_Overview.md)
+for current workflows and the [technical overview](../Architecture/SelvamPOS_Technical_Overview.md)
+for the implementation.
+
+### 5.1. Changes to the original requirements
+
+| Area | Original expectation | Current implementation |
+|---|---|---|
+| User access | User accounts were optional. | Cashiers sign in after license validation. Staff and administrators have different reporting permissions. |
+| Payments | Record cash, NETS, credit card and PayNow. | Cashiers can split payments across cash, NETS, PayNow and vouchers. The payment panel has no separate credit card option. |
+| Suppliers | Maintain a separate supplier record with contact details. | Each product stores a supplier name. This does not provide the proposed supplier directory. |
+| Transaction history | Store each transaction and its line items with one payment method. | Receipts link to item snapshots and payment allocations, preserving sale-time prices and supporting split payments. |
+
+### 5.2. Capabilities added beyond the original scope
+
+- **Licensing and activation** — A signed license authorizes use of SelvamPOS before cashier login.
+- **Held sales** — Cashiers can save an unpaid sale, resume it later or void it.
+- **Cash movements** — Refunds, vendor payments and other cash received are recorded separately from sales.
+- **Customer releases** — The build launcher records customer-specific installer versions and configuration snapshots.
+
+### 5.3. Original expectations to confirm
+
+- **Stock control** — The current product table lacks the proposed stock quantity and minimum threshold fields. Confirm whether automatic stock tracking and low-stock alerts are still required.
+- **Digital weighing** — SelvamPOS supports sales by weight. Confirm the intended scale model and test automatic weight capture before relying on it at checkout.

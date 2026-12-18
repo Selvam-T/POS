@@ -1,431 +1,285 @@
-[README.md](https://github.com/user-attachments/files/26570785/README.md)
-## Note on Device Manager Functionality
+# SelvamPOS – Developer’s guide and project navigator
 
-The device manager functionality to configure devices such as barcode scanners, receipt printers, and electronic weighing scales was shelved and is not included in this project. This decision was made because such configuration was deemed out of the project scope.
-# ANUMANI POS System
+SelvamPOS is a Windows checkout application for a standalone retail store.
+Cashiers scan or weigh products, hold sales, take split payments and issue
+receipts. Store administrators maintain the catalogue, review cash movements
+and run reports. The application uses Python, PyQt5 and SQLite.
 
-A Point of Sale (POS) application built with PyQt5 and SQLite. It features a preloaded product cache for instant lookups, a modular UI composed from .ui files, a compact icon-only right-side menu, and barcode scanner integration.
+Use this page to choose a task and open the relevant guide. If you have just
+cloned the repository, start with [development setup](#1-how-do-i-add-or-change-a-feature-in-selvampos).
+If you are investigating a customer issue, start with [customer support](#10-how-do-i-support-a-customer).
 
-## Documentation Index
+## Choose a task
 
-- Release folder structure and staged build guide: [Deployment/README.md](Deployment/README.md)
-- System architecture and workflows: `Technical_Docs/Architecture/System Documentation.md`
-- Technical overview: `Technical_Docs/Architecture/POS_Technical_Overview.md`
-- Verified development environment: `Technical_Docs/Environment/Python Environment.md`
-- Private file backup, new-machine restoration, and Git maintenance: [Gitignored files backup](Gitignored_Files_Backup/README.md)
-- Ubuntu/Windows VM workflow: [VM development guide](Technical_Docs/Virtual_Machines/POS_Development_VM_Guide.html)
-- Linux execution limits and development setup: [Technical_Docs/Linux/README.md](Technical_Docs/Linux/README.md)
-- Business requirements: `Technical_Docs/Requirements/Business Requirements V.1.md`
-- UI prototypes and references: `Technical_Docs/UI/`
-- Codex handoff: [CODEX_HANDOFF.md](Technical_Docs/Codex/CODEX_HANDOFF.md)
-- User guide: `Development/USERGUIDE.md`
-- Feature and implementation references are maintained in `Development/src/module_docs/`.
-- Payment processing flow: `Development/src/module_docs/payment_processing.md`
-- Payment panel behavior: `Development/src/module_docs/Payment_panel.md`
-- Cash drawer implementation: `Development/src/module_docs/cash_drawer.md`
-- View Hold (load/print/void held receipts): `Development/src/module_docs/view_hold.md`
-- Product menu + category management: `Development/src/module_docs/product_menu.md`
-- Printer helper: `Development/src/module_docs/printer_drawer.md`
-- Error handling pipeline: `Development/src/module_docs/error_logging_and_fallback.md`
-- Dialog utilities/pipeline: `Development/src/module_docs/dialog_utils.md`, `Development/src/module_docs/dialog_pipeline.md`
-- Scanner routing: `Development/src/module_docs/scanner_input_infocus.md`
+| Prepare and deliver | Understand and maintain |
+|---|---|
+| [1. Add or change a feature](#1-how-do-i-add-or-change-a-feature-in-selvampos) | [7. Find the implementation](#7-where-is-the-feature-implemented) |
+| [2. Build a customer release](#2-how-do-i-build-a-customer-release) | [8. Test and troubleshoot](#8-how-do-i-test-and-troubleshoot-selvampos) |
+| [3. Create or change a database](#3-how-do-i-create-or-change-a-database) | [9. Back up or move the project](#9-how-do-i-back-up-or-move-the-project) |
+| [4. Manage licenses](#4-how-do-i-issue-and-manage-licenses) | [10. Support a customer](#10-how-do-i-support-a-customer) |
+| [5. Install or upgrade](#5-how-do-i-install-or-upgrade-selvampos) | [11. Review past decisions](#11-where-can-i-find-past-decisions) |
+| [6. Learn the business workflows](#6-where-can-i-learn-the-business-workflows) | [12. Resume work with Codex](#12-how-do-i-resume-work-with-codex) |
 
-## Features
+[13. Export the database, product list or inventory](#13-how-do-i-export-the-database-product-list-or-inventory)
 
-✅ **Database Integration**
-- Connected to SQLite database (`Anumani.db`) with 22,337+ products
-- Preloaded product cache for instant O(1) lookups
-- Automatic product name and price fetching from database
- - Strict validation: lookups are performed against the in-memory cache only
+[Repository map](#appendix-a-repository-map) · [Documentation directory](#appendix-b-documentation-directory)
 
-✅ **Sales Management**
-- Dynamic sales table with real-time calculations
-- Quantity input with automatic total calculation
-- Product lookup via barcode/product code
-- Row deletion with visual feedback
-- Alternating row colors for better readability
-- Cancel All functionality with confirmation dialog to clear entire sales table
+### From development to the store
 
-✅ **Modern UI**
-- Runtime .ui file loading (Qt Designer compatible)
-- Global QSS stylesheet for consistent theming
-- Responsive em-based sizing
-- Modal vegetable weight input dialog
- - Manual entry dialog (opened only from its button)
- - Right-side icon-only menu with tooltips and modal placeholders
- - Header layout: Date (left), Company (center), Day+Time (right as a single label)
- - Logout flow: dedicated logout dialog with dimmed background; main window Close (X) disabled to enforce proper logout
- - Custom, frameless logout dialog with a stylable title bar and large Close (X) button
- - Admin Settings dialog (Admin/Staff/Email tabs) with masked fields and eye toggles; wired to Admin menu button
+```text
+Business requirements → Develop and test → Prepare customer settings and data
+                                                       │
+                                            Verify trusted public key
+                                                       │
+Store operation ← Activate license ← Install ← Build and test Windows setup
+```
 
-✅ **Barcode Scanner**
-- Global event filtering with timing-based scan-burst detection
-- Focus-based routing: default to Sales table; accept only in `refundInput` when focused; in Product dialog only when `productCodeLineEdit` is focused
-- Modal scanner block + dim overlay during dialogs (Manual/Vegetable/etc.) to prevent stray input and clicks
-- Enter suppression during bursts and Enter-as-Tab in Product dialog; action buttons are non-default
-- Always-on cache diagnostics per scan; optional debug toggles to log focus path and cache lookups
+The build includes the trusted public key. Issue the customer's signed license
+separately. For a machine-bound license, the customer can obtain the machine
+ID after installation.
 
-✅ **Error Handling**
+## 1. How do I add or change a feature in SelvamPOS?
 
-- Status bar notifications for invalid products and dialog errors
-- Graceful fallback when database or dialog UI files are unavailable
-- Dialogs (e.g., Clear Cart) use a minimal fallback if UI file is missing, with clear messaging and styled buttons
-- All dialog/UI errors are logged to `logs/error.log` with timestamp using a shared logger
-- Windows-console-safe logging (ASCII only)
+The application source is in [Development/src/](Development/src/).
+Use **Windows** for everyday development so you can test the same interface
+and devices customers use. If Windows is unavailable, follow the
+[Ubuntu testing guide](Technical_Docs/Linux/README.md).
 
-### Hard-fail vs Soft-fail (quick rules)
+### 1.1. Check the development environment
 
-- **Hard-fail (unexpected exception):** caught by `DialogWrapper`; overlay/scanner is cleaned up; details go to `logs/error.log`; a short StatusBar hint is shown.
-- **Soft-fail (handled failure):** validation/business-rule issues are handled in the active UI flow so users can correct and retry; payment DB commit failures are surfaced from `main.py` on the MainWindow StatusBar while preserving the current sale for retry/hold.
-- **Success-with-warning:** if DB write succeeds but a post-success refresh (cache/completers) fails, show success in the dialog label but show the warning in the StatusBar after close (warning/error takes precedence).
+From the repository root in PowerShell, check the project interpreter and installed packages.
 
-See details: `Development/src/module_docs/error_logging_and_fallback.md`, `Development/src/module_docs/dialog_pipeline.md`, `Development/src/module_docs/dialog_utils.md`.
+```powershell
+.\.venv\Scripts\python.exe --version
+.\.venv\Scripts\python.exe -m pip check
+```
 
-### Payment DB failure (quick operator steps)
+The Windows baseline is Python 3.12.10. If the interpreter is missing or
+packages need installing, follow [Windows setup](Technical_Docs/Python_Environment/Python%20Environment.md#4-windows-setup).
+On a new computer, also [restore the required private files](Gitignored_Files_Backup/README.md#restore-on-another-machine).
 
-If PAY fails during DB CRUD commit:
+### 1.2. Select Development mode and a test database
 
-1. Read the status bar message and retry PAY once.
-2. If retry fails, place the sale on HOLD and continue the queue.
-3. Escalate to supervisor/IT and share `logs/error.log` for traceback details.
+1. Open [Development/src/config.py](Development/src/config.py) and set
+   `PRODUCTION_MODE = False`. Review explicit printer, cash drawer and display
+   overrides. They take precedence over the mode defaults.
+2. Set `DATABASE_FILENAME` to a disposable copy in `Development/db/`.
+   [Create a test database](Database_admin/DB_administration.md#3-create-a-fresh-database)
+   if needed. Development mode does **not** switch databases automatically.
+3. Confirm the resolved path and file existence before launching.
 
-Current behavior:
-- Failed commit does **not** clear the sales table (sale is preserved for retry/hold).
-- PAY has a double-submit guard while commit is in progress.
-- Hard failures are reported via `dialog_utils.report_exception` (status bar + traceback logging).
+```powershell
+Set-Location Development/src
+..\..\.venv\Scripts\python.exe -c "import config, os; print(config.DB_PATH); print(os.path.isfile(config.DB_PATH))"
+```
 
-Deep-dive reference: `Development/src/module_docs/payment_processing.md`.
+Check that the path identifies your test copy and the result is `True`.
+Development mode still requires a [valid license](Licensing/README.md#7-issue-a-customer-license)
+and a login account in the selected database.
 
-### Hold Sale DB failure (snapshot receipt)
+### 1.3. Run, change and test the feature
 
-If Hold fails to write to the DB, the system prints a snapshot receipt from the
-current cart (console when `ENABLE_PRINTER_PRINT = False`). This snapshot does
-not generate a DB receipt number and is explicitly labeled `Not generated - HOLD-FAILED",` to
-avoid reserving a number when the write failed. The UI clears the sale after a
-successful print, so a duplicate cannot be reprinted. Cashiers must keep the
-snapshot copy to collect payment from the customer.
+From `Development/src/`, launch [main.py](Development/src/main.py).
 
-✅ **Consistent Dialog Button Styling**
-- All dialog action buttons now use standardized object names:
-    - Constructive: ends with `Ok` (e.g., `btnAdminOk`, `btnVegMOk`)
-    - Destructive: ends with `Del` (e.g., `btnVegMDel`)
-    - Dismissive: ends with `Cancel` (e.g., `btnAdminCancel`, `btnVegMCancel`)
-- QSS uses suffix-based selectors for unified color, font, and hover/pressed effects across all dialogs.
+```powershell
+..\..\.venv\Scripts\python.exe main.py
+```
 
-## Project Structure
+1. Sign in and reproduce the current behavior before editing.
+2. Use the [source map](Development/README.md#3-find-the-relevant-code) to
+   locate the feature in [modules/](Development/src/modules/), its Qt layout
+   in [ui/](Development/src/ui/) and its [module guide](Development/src/module_docs/).
+3. Add or update a focused test in [tests/](Development/src/tests/).
+   [Run the tests](Development/README.md#4-test-a-change), restart the application
+   and repeat the workflow. Review local configuration changes before committing.
+
+## 2. How do I build a customer release?
+
+Run [Deployment/build_launcher.py](Deployment/build_launcher.py) on Windows.
+Choose **Build installer** for delivery to a customer. An executable-only build
+produces an application folder for testing and skips customer release history.
+
+| Task | Start here |
+|---|---|
+| Prepare the build computer and open the launcher | [Prerequisites](Deployment/README.md#3-prepare-the-build-computer) · [Launch command](Deployment/README.md#4-open-the-build-launcher) |
+| Select the customer ID, version, devices and starter data | [Six build steps](Deployment/README.md#5-build-steps) |
+| Locate the installer and verify the build | [Build outputs](Deployment/README.md#6-build-outputs) · [Release checks](Deployment/README.md#7-checks-and-troubleshooting) |
+| Trace a release to its configuration | [Build history and snapshot filenames](Development/client_configs/README.md#3-build-history) |
+
+## 3. How do I create or change a database?
+
+Use [Database_admin/](Database_admin/) to prepare SQLite files. Check the
+[administration target](Database_admin/DB_administration.md#1-configure-the-workspace) and the application's
+[database filename](Development/src/config.py) before writing data.
+
+| Task | Start here |
+|---|---|
+| Create tables and load the first catalogue | [Prepare input files](Database_admin/DB_administration.md#2-prepare-and-validate-the-data) · [Fresh setup](Database_admin/DB_administration.md#3-create-a-fresh-database) |
+| Add a table or change the schema | [Table definitions](Database_admin/tables/) · [Setup sequence](Database_admin/setup_fresh_database.py) · [Migration examples](Database_admin/migration/) |
+| Clean, export or replace products while preserving sales | [Catalogue maintenance](Database_admin/DB_administration.md#4-maintain-an-existing-catalogue) |
+| Upgrade older categories or timestamps | [Existing migrations](Database_admin/DB_administration.md#5-migrate-categories-and-timestamps) |
+| Audit the result or clear test receipts | [Verification](Database_admin/DB_administration.md#6-verify-the-result) · [Development reset](Database_admin/DB_administration.md#7-reset-development-receipt-history) |
+
+**When adding a table**, include its creation in fresh setup and provide a
+migration for existing stores. Test both paths on disposable data, update the
+[table reference](Development/src/module_docs/db_tables_explained.md) and check the affected
+[database operations](Development/src/modules/db_operation/). The installer
+does not migrate existing schemas. Never use a fresh reset to upgrade a store.
+
+## 4. How do I issue and manage licenses?
+
+Open [Licensing/issuer.py](Licensing/issuer.py). Select the signing key that
+matches the public key trusted by the receiving application.
+
+| Task | Start here |
+|---|---|
+| Choose Development or Production and configure trust | [Profiles](Licensing/README.md#3-development-and-production-licensing) · [Apply trusted key](Licensing/README.md#6-apply-the-trusted-key) |
+| Set up a new signing profile | [Generate a key pair](Licensing/README.md#5-generate-a-key-pair). Reuse an existing production pair for additional customers. |
+| Issue a TRIAL, PERPETUAL or DEMO license | [License types](Licensing/README.md#2-licensing-concepts) · [Issue a license](Licensing/README.md#7-issue-a-customer-license) |
+| Verify a file or retrieve a previous license | [Check validity](Licensing/README.md#8-check-a-license) · [Registry and re-export](Licensing/README.md#9-license-registry-and-issued-licenses) |
+
+## 5. How do I install or upgrade SelvamPOS?
+
+Share `Production/release/SelvamPOS-Setup-<APP_VERSION>.exe` through the
+customer's agreed delivery channel, such as Google Drive or a USB drive.
+
+| Task | Start here |
+|---|---|
+| Install, activate and locate the installed files | [Customer installation](Production/README.md#2-install-on-the-customers-computer) · [Installed folders](Production/README.md#3-installed-folders) |
+| Preserve customer data during an update | [Upgrade checklist](Production/README.md#4-upgrade-an-existing-installation) |
+| Remove the application and identify retained data | [Uninstall](Production/README.md#5-uninstall-selvampos) |
+
+## 6. Where can I learn the business workflows?
+
+Read the [original requirements](Technical_Docs/Requirements/Business%20Requirements%20V.1.md) for the store's objectives and
+[how the product evolved](Technical_Docs/Requirements/Business%20Requirements%20V.1.md#5-how-selvampos-has-evolved) for the changes
+since the first proposal.
+
+| Task | Start here |
+|---|---|
+| Follow a purchase from scanning to receipt | [Sale entry and transaction diagram](Technical_Docs/Architecture/SelvamPOS_System_Overview.md#5-sale-entry-and-calculations) · [Payment](Technical_Docs/Architecture/SelvamPOS_System_Overview.md#7-payment-processing) |
+| Understand held sales, refunds and reconciliation | [Held sales](Technical_Docs/Architecture/SelvamPOS_System_Overview.md#6-hold-resume-cancel-and-void) · [Cash movements](Technical_Docs/Architecture/SelvamPOS_System_Overview.md#9-cash-movements) · [Reports](Technical_Docs/Architecture/SelvamPOS_System_Overview.md#10-reports-and-business-summaries) |
+| Follow the steps a cashier performs | [Store user manual](Development/USERGUIDE.md) |
+
+## 7. Where is the feature implemented?
+
+Start with [How SelvamPOS Is Built](Technical_Docs/Architecture/SelvamPOS_Technical_Overview.md), then use the
+[source map](Development/README.md#3-find-the-relevant-code) to locate the relevant files.
+
+| Task | Start here |
+|---|---|
+| Trace startup or change application settings | [Entry point](Development/src/main.py) · [Configuration](Development/src/module_docs/config.md) |
+| Edit a screen or its styling | [Qt Designer layouts](Development/src/ui/) · [QSS styles](Development/src/assets/qss/) |
+| Trace a sale through the database | [Sales panel](Development/src/module_docs/sales_panel.md) · [Payment processing](Development/src/module_docs/payment_processing.md) · [Database tables](Development/src/module_docs/db_tables_explained.md) |
+| Investigate device behavior | [Scanner](Development/src/module_docs/barcode_manager.md) · [Printer and drawer](Development/src/module_docs/printer_drawer.md) · [Customer display](Development/src/module_docs/customer_display.md) |
+
+## 8. How do I test and troubleshoot SelvamPOS?
+
+Reproduce the issue with test data. Record the platform, application version,
+steps and time of failure so you can match the event to the correct log entry.
+
+| Task | Start here |
+|---|---|
+| Run automated tests and exercise checkout | [Test a change](Development/README.md#4-test-a-change) · [Application tests](Development/src/tests/) |
+| Investigate startup or display problems | [Startup checks](Development/README.md#5-troubleshoot-startup) · [Python and Qt troubleshooting](Technical_Docs/Python_Environment/Python%20Environment.md#6-troubleshooting) |
+| Check the database, product cache or scanner | [Diagnostics](Development/src/module_docs/diagnostics_menu.md) · [Developer utilities](Development/src/dev_tools/README.md) |
+| Trace failures and verify a packaged release | [Logging](Development/src/module_docs/error_logging_and_fallback.md) · [Installer checks](Deployment/README.md#7-checks-and-troubleshooting) |
+
+## 9. How do I back up or move the project?
+
+Git preserves the tracked source. Private databases, signing keys and customer
+build records need separate backups. A developer export also cannot recover
+transactions recorded only on a customer's computer.
+
+| Task | Start here |
+|---|---|
+| Create and verify a private export | [Backup procedure](Gitignored_Files_Backup/README.md) · [Included files](Gitignored_Files_Backup/README.md#included-private-files) |
+| Move to a replacement computer | [Restore project files](Gitignored_Files_Backup/README.md#restore-on-another-machine) · [Restore signing keys and registries](Licensing/README.md#11-moving-to-another-developer-computer) |
+| Protect a store database | [Export a database copy](Development/USERGUIDE.md#9-administrator-tasks) |
+| Review which files belong in Git | [Git rules](Gitignored_Files_Backup/README.md#git-rules-and-the-empty-folder-skeleton) · [Ignore patterns](.gitignore) |
+
+**Before moving computers**, verify the [licensing backup](Licensing/README.md#10-backup-and-security).
+The export script still checks the old passphrase location. Back up
+`Licensing/passphrases.md` securely and separately from the keys.
+
+## 10. How do I support a customer?
+
+Identify the customer ID, installed version and exact symptom before changing
+the installation. Preserve the customer's current database.
+
+| Customer reports | Start here |
+|---|---|
+| Activation fails or the computer was replaced | [Activation steps](Development/USERGUIDE.md#1-start-and-sign-in) · [Machine ID and license reuse](Development/src/module_docs/licensing.md#uuid-and-smbios) |
+| A payment was interrupted or a receipt did not print | [Check receipt history](Development/USERGUIDE.md#5-find-and-reprint-receipts) · [Troubleshooting](Development/USERGUIDE.md#10-troubleshooting) |
+| The wrong catalogue appeared after an upgrade | [Upgrade checks](Production/README.md#4-upgrade-an-existing-installation) · [Data recovery](Technical_Docs/Architecture/SelvamPOS_System_Overview.md#13-data-persistence-and-recovery) |
+| A previous release needs investigation | [Find the build record](Development/client_configs/README.md#3-build-history) and follow its `config_filename` to the archived settings. |
+
+## 11. Where can I find past decisions?
+
+Use [development history](Technical_Docs/Development_History/) to understand
+earlier choices. Check the current implementation before reusing an old design.
+
+| Question | Reference |
+|---|---|
+| Why did the project choose this cache or table design? | [Design decisions and rationale](Technical_Docs/Development_History/Project_Journal.md#design-decisions--rationale) |
+| When did a feature change? | [Development timeline](Technical_Docs/Development_History/Project_Journal.md#development-timeline) |
+| What did the earlier interface look like? | [HTML prototype](Technical_Docs/Development_History/UI%20HTML%20protype%20explained.md) · [Tkinter design](Technical_Docs/Development_History/UI%20Design%20POS%20V.1.md) · [GUI tool evaluation](Technical_Docs/Development_History/UI%20GUI%20tool%20evaluation.pdf) |
+
+## 12. How do I resume work with Codex?
+
+At the start of a new chat, attach the [Codex handoff](Technical_Docs/Codex/CODEX_HANDOFF.md) or ask Codex
+to read it from this repository. State the task, the files in scope and how
+to verify the result.
+
+| Task | Reference |
+|---|---|
+| Check project conventions and local data precautions | [Working rules](Technical_Docs/Codex/CODEX_HANDOFF.md#5-working-rules-and-precautions) |
+| Review the last recorded status and update it after significant work | [Development status](Technical_Docs/Codex/CODEX_HANDOFF.md#6-current-development-status) |
+
+## 13. How do I export the database, product list or inventory?
+
+Sign in as an administrator and open **Admin → Export**. Check that the
+application is using the intended store database, then choose an export below.
+Wait for the success message and open the output folder in File Explorer.
+
+| I need | Select | Files produced |
+|---|---|---|
+| A snapshot of the entire SQLite database, including sales and users | **Database Copy → DB** | One timestamped database file in `%USERPROFILE%\POS_Exports\DB_copy` |
+| A readable product list with category names | **Product List → CSV, XLS or XLSX** | One spreadsheet or CSV in `%USERPROFILE%\POS_Exports\Inventory` |
+| The category list alone | **Category List → CSV** | One category CSV in the Inventory folder |
+| Inventory data with category IDs preserved | **Product Data → CSV** | Two matching CSV files for `Category` and `Product_list` in the Inventory folder |
+| The inventory tables and their records as SQL | **Product Data → SQL** | One SQL file containing both tables in the Inventory folder |
+
+The **Inventory** folder contains catalogue exports. These files do not
+provide a stock-on-hand count or a complete database backup. For recovery,
+use **Database Copy** and [secure the backup separately](Development/USERGUIDE.md#9-administrator-tasks).
+For a scripted catalogue export, see [database administration](Database_admin/DB_administration.md#4-maintain-an-existing-catalogue).
+
+## Appendix A. Repository map
 
 ```text
 POS_dev/
-|-- Development/
-|   |-- README.md
-|   |-- USERGUIDE.md
-|   |-- Project_Journal.md
-|   |-- requirements.txt
-|   |-- src/
-|   |   |-- main.py
-|   |   |-- config.py
-|   |   |-- modules/
-|   |   |-- ui/
-|   |   |-- assets/
-|   |   |-- tests/
-|   |   |-- dev_tools/
-|   |   `-- module_docs/
-|   |-- db/
-|   |-- runtime_data/
-|   |   |-- json/
-|   |   `-- ads/
-|   |-- backups/
-|   `-- live_logs/
-|-- Database_admin/
-|-- Deployment/
-|-- Technical_Docs/
-|-- Exploration/
-|-- .venv/
-`-- README.md
+├── Database_admin/           SQLite setup, imports, migrations and audits
+├── Development/              Application, tests, user guide and local data
+├── Licensing/                Key management, license issuer and registry
+├── Deployment/               Build launcher, packaging scripts and tests
+├── Production/               Generated executable packages and installers
+├── Gitignored_Files_Backup/  Private export and restoration tools
+├── Exploration/              Printer, scanner and interface experiments
+├── Technical_Docs/           Requirements, architecture, platforms and history
+├── requirements.txt          Full developer dependencies
+├── .gitignore                Local and generated file exclusions
+└── README.md                 This guide
 ```
 
-## Database Setup
-
-The application expects a SQLite database at `../db/Anumani.db` (one level above the source folder). The path is centralized in `config.py` as `DB_PATH` and used across the app.
-
-**Required table schema:**
-```sql
-CREATE TABLE Product_list (
-    product_code TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    selling_price REAL NOT NULL,
-    category_id INTEGER NOT NULL REFERENCES Category(category_id),
-    supplier TEXT,
-    cost_price REAL,
-    unit TEXT,
-    last_updated TEXT
-);
-```
-
-`Category` stores the readable name, protected status, and display order.
-`receipt_items.category` remains independent historical snapshot text.
-
-**Product Cache:**
-- Loads all products into memory on startup
-- Keys are normalized (uppercase + trimmed) to avoid case/whitespace mismatches
-- Cache updates immediately on ADD/UPDATE/DELETE
-- Automatically refreshed after a Product dialog ADD/UPDATE/DELETE to guarantee consistency
-
-## Quick Start
-
-The repository-root `requirements.txt` includes application and build requirements
-plus pytest, pyserial, and pyusb. All install into the same root `.venv`; the
-requirements file location does not determine the environment location. See the
-[dependency arrangement](Technical_Docs/Environment/Python%20Environment.md#dependency-files).
-
-### Prerequisites
-- Windows development baseline: CPython 3.12.10 (64-bit)
-- SQLite database at `../db/Anumani.db`
-- Use the root `requirements.txt` for full developer setup. Application dependencies remain in `Development/requirements.txt`.
-
-### Installation (Windows)
-
-1. **Create and activate a virtual environment from the repository root:**
-   ```powershell
-   py -3.12 -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   ```
-
-2. **Install dependencies:**
-   ```powershell
-   python -m pip install -r requirements.txt
-   python --version
-   ```
-
-3. **Run the application:**
-   ```powershell
-   cd Development/src
-   python main.py
-   ```
-
-Optional: verify the barcode scanner with the minimal test app:
-
-```cmd
-python dev_tools/manual_tests/scanner_check.py
-```
-
-### Installation (Linux/macOS)
-
-1. **Create and activate a Python 3.12 virtual environment:**
-   ```bash
-   python3.12 -m venv .venv
-   source .venv/bin/activate
-   ```
-
-2. **Install dependencies:**
-   ```bash
-   python -m pip install -r requirements.txt
-   ```
-
-3. **Run the application:**
-   ```bash
-   cd Development/src
-   python main.py
-   ```
-
-## Usage
-### Header layout (infoSection)
-
-The header at the top of `main_window.ui` is a three-part `QHBoxLayout` named `infoSection`:
-
-- `labelDate` (QLabel) — left aligned
-- `labelCompany` (QLabel) — centered
-- `labelDayTime` (QLabel) — right aligned, shows combined text like "Thursday 12:00"
-
-Implementation details:
-
-- The old `dayTimeArea` sub-layout and `labelDay`/`labelTime` were removed; `labelDayTime` replaces them.
-- Stretch is set programmatically to `1,0,1` so the center stays truly centered.
-- QSS no longer forces header label alignment; we use padding for consistent spacing:
-   - `QLabel#labelDate { padding-left: 30px; }`
-   - `QLabel#labelDayTime { padding-right: 30px; }`
-   - You can adjust padding in `assets/qss/main.qss`.
-
-
-### Adding Products to Sale
-
-1. Use existing placeholder rows or add new rows via "Vegetable Entry" or "Manual Entry" buttons
-2. Enter product code (barcode)
-3. Product name and price are automatically fetched from database
-4. Edit quantity as needed
-5. Total calculates automatically
-
-### Scanning Barcodes
-
-- Scan a product barcode with the scanner connected to the POS machine.
-- Default behavior: if found in the cache, the product is added to the sales table (or quantity increments).
-- Not found (in Sales frame): Product Management opens in ADD mode with the code prefilled. After you save, the new item is automatically added to the sales table.
-- Product dialog open: scans are accepted only when the `productCodeLineEdit` is focused; Enter behaves like Tab; buttons are non-default to avoid accidental clicks.
-- Payment frame: if `refundInput` is focused, the scan is applied to that field; otherwise the scan routes to the sales table.
-- Quantity input (`qtyInput`) is protected: scans are ignored and any stray character is cleaned up.
-- Manual and Vegetable dialogs: a modal scanner block is active and the background is dimmed; scans and Enter are swallowed until the dialog closes.
-
-For a deep dive into the exact routing rules, protections, and debug options, see `Development/src/module_docs/scanner_input_infocus.md`.
-
-### Logout and window close behavior
-
-- The main window's Close (X) and Alt+F4 are disabled and ignored. Use the Logout button in the right menu to exit.
-- Clicking Logout opens a modal confirmation dialog (frameless) and dims the background.
-- Yes, Logout: stops the scanner and exits the app. Cancel returns to the app.
- - Yes, Logout: stops the scanner and exits the app. Cancel returns to the app.
- - Safety check: the UI-loaded Logout dialog now prevents accepting logout if the Sales table contains items. When blocked, the dialog writes an error to the dialog-local `logoutStatusLabel` (preferred) or falls back to a transient main status bar message. The lightweight fallback dialog (used when the .ui file fails to load) is unchanged and still allows logout.
-- Styling the logout dialog:
-   - Title bar background: `QFrame#customTitleBar` in `assets/qss/main.qss`
-   - Close (X) button: `QPushButton#customCloseBtn` (font size, colors, hover/pressed)
-   - Tip: Use 6‑digit hex `#RRGGBB` (or 8-digit `#ffRRGGBB`) for opaque colors. `#AARRGGBB` with a low AA will appear washed out.
-
-Controller location and wiring:
-- Controller function: `modules/menu/logout_menu.py` → `launch_logout_dialog(host_window)`
-- The menu button in `main.py` calls `launch_logout_dialog(self)` when `logoutBtn` is clicked.
-
-### Sales-in-progress restrictions
-
-To prevent inconsistencies between items already listed in the current sale and the master product data:
-
-- When the Sales table contains one or more items, the Product Management dialog allows only ADD.
-- REMOVE and UPDATE/View are disabled while a sale is in progress.
-- Finish or cancel the current sale (clear the Sales table) to re-enable REMOVE/UPDATE/View.
-
-### Sales Table Operations
-
-- **Edit Quantity:** Click quantity field, type number, press Enter
-- **Delete Row:** Click red X button (row highlights before deletion)
-- **View Total:** Calculated as Quantity × Unit Price
-
-#### Grand total (totalValue)
-
-- The `QLabel#totalValue` in `sales_frame.ui` is bound at runtime and always shows the sum of all row totals (column 4).
-- It updates immediately when rows are added, quantities change, prices change, or rows are deleted.
-- Scanner “leak” and reversal: if a transient character briefly changes a quantity and is then cleaned, the grand total is recomputed and returns to the correct value.
-- Developer helpers (in `modules/sales/salesTable.py`):
-   - `bind_total_label(table, label)` — attach the label to a sales table instance (called in `main.py`).
-   - `recompute_total(table) -> float` — recompute from column 4 and refresh the label.
-   - `get_total(table) -> float` — read the last computed total (e.g., for Payment frame).
-  
-Note: The static text in the `.ui` file remains `$ 0.00`; the value is updated at runtime.
-
-### Error Handling
-
-- Invalid product codes show warning in status bar for 10 seconds
-- Missing database loads with error message (check console output)
-
-### Right-side Menu
-
-The compact icon-only menu lives on the right side and contains seven buttons:
-
-- Admin, Reports, Vegetable, Product, Greeting, Device, Logout
-- Buttons show their label on hover via tooltips.
-- Clicking any button currently opens a modal with a placeholder message and dims the background.
-- Buttons are square (64x64) with gray borders and large icons; menu width is constrained to stay narrow.
-
-Logout button opens the dedicated Logout dialog described above.
-
-## Configuration
-
-### Color Scheme (`config.py`)
-```python
-ROW_COLOR_EVEN = '#add8e6'  # Light blue (even rows)
-ROW_COLOR_ODD = '#ffffe0'   # Light yellow (odd rows)
-ROW_COLOR_DELETE_HIGHLIGHT = '#ff6b6b'  # Salmon red (deletion preview)
-```
-
-### Database Path (`config.py`)
-`DB_PATH` is defined in `config.py` and points to `../db/Anumani.db` relative to the source folder.
-
-## Development
-
-### Editing UI Files
-
-Open `.ui` files in Qt Designer:
-```cmd
-designer ui\main_window.ui
-```
-
-Changes are loaded automatically at runtime—no compilation needed.
-
-### Formatting UI (.ui) and styles (.qss)
-
-A small formatter script keeps Qt Designer XML and stylesheets tidy:
-
-- .ui files: formatted with lxml (pretty-printed, normalized whitespace)
-- .qss files: formatted with jsbeautifier (CSS-style formatter)
-
-Run from the project root:
-
-```cmd
-python -m pip install -r requirements.txt
-python Development/src/dev_tools/maintenance/format_assets.py
-```
-
-Notes:
-- XML attribute order may change on first run (semantically safe).
-- QSS is CSS-like; most files format well—quick review recommended for Qt-specific selectors.
-
-### Product Management Documentation
-
-See `Development/src/module_docs/product_menu.md` for in-depth behavior, rationale, and integration details.
-
-### Adding New Features
-
-See `Development/Project_Journal.md` for detailed architecture documentation, design decisions, and implementation rationale.
-
-## Documentation
-
-
-- **README.md** (this file) - Setup guide and usage instructions
-- **Development/Project_Journal.md** - Complete development documentation with:
-   - Widget hierarchy and parent-child relationships
-   - Design decisions and rationale
-   - Implementation details
-   - Code examples and technical explanations
-   - Development Receipt
-- **error_logging_and_fallback.md** - Error logging and fallback dialog documentation
-- Database layer architecture: see `Development/src/module_docs/db_operation.md` for `modules/db_operation` structure and public API.
-- Scanner input architecture: see `Development/src/module_docs/scanner_input_infocus.md` for focus-first routing, modal block, and debug guidance.
-- Logout dialog and custom title bar: see `Development/src/module_docs/logout_and_titlebar.md` for styling and behavior details.
-- Admin Settings dialog: see `Development/src/module_docs/admin_settings.md` for structure, wiring, and QSS hooks.
-
-## Troubleshooting
-
-### Database Not Found
-```
-✗ Database not found at: C:\Users\...\POS\db\Anumani.db
-```
-**Solution:** Ensure database exists at `../db/Anumani.db` relative to the source folder.
-
-### No Products Loaded
-**Solution:** Check database path and table schema. Verify `Product_list` table exists with correct columns.
-
-### QSS Not Loading
-**Solution:** Verify `assets/qss/main.qss` exists. Check console for error messages.
-
-### Scanner types characters into the wrong field
-This can happen with HID “keyboard wedge” scanners before the app detects the scan burst (first-character leak). The app:
-- Blocks scans during modal dialogs and dims the background
-- Ignores scans in `qtyInput` and cleans stray characters
-- Suppresses Enter during scan bursts to avoid clicking default buttons
-
-See `Development/src/module_docs/scanner_input_infocus.md` for details, debug flags, and optional hardware-level fixes (prefix/suffix or serial mode).
-
-## Dependencies
-
-See the root `requirements.txt` for full developer setup and `Development/requirements.txt` for application packages. Main application dependencies:
-- PyQt5 - GUI framework
-- sqlite3 - Database (built-in with Python)
-- pynput - Barcode scanner keyboard listener
-
-## License
-
-[Add your license here]
-
-## Contact
-
-[Add contact information here]
-
----
-**Last Updated:** November 5, 2025
+## Appendix B. Documentation directory
+
+| Area | Guides |
+|---|---|
+| Product | [Requirements](Technical_Docs/Requirements/Business%20Requirements%20V.1.md) · [System overview](Technical_Docs/Architecture/SelvamPOS_System_Overview.md) · [Technical overview](Technical_Docs/Architecture/SelvamPOS_Technical_Overview.md) |
+| Development | [Developer guide](Development/README.md) · [Python environment](Technical_Docs/Python_Environment/Python%20Environment.md) · [Linux](Technical_Docs/Linux/README.md) · [Developer tools](Development/src/dev_tools/README.md) · [Module guides](Development/src/module_docs/) |
+| Data | [Database administration](Database_admin/DB_administration.md) · [Table reference](Development/src/module_docs/db_tables_explained.md) |
+| Releases | [Licensing](Licensing/README.md) · [Deployment](Deployment/README.md) · [Client configurations](Development/client_configs/README.md) · [Production](Production/README.md) |
+| Store operations | [User manual](Development/USERGUIDE.md) |
+| Maintenance | [Backup and recovery](Gitignored_Files_Backup/README.md) · [Virtual machines](Technical_Docs/Virtual_Machines/POS_Development_VM_Guide.html) · [Windows VM rebuild](Technical_Docs/Virtual_Machines/Windows_VM_Rebuild_Workflows.html) · [Codex handoff](Technical_Docs/Codex/CODEX_HANDOFF.md) |
+| History | [Project journal](Technical_Docs/Development_History/Project_Journal.md) · [UI prototypes and evaluations](Technical_Docs/Development_History/) |

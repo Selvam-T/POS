@@ -1,107 +1,104 @@
-# CODEX Handoff
+# Codex handoff
 
-Read this file before changing the POS project on another machine. Update it when handing work to the next Codex session or developer.
+**At the start of each new SelvamPOS chat, provide this document to Codex.**
+Attach the file or, if Codex has access to the repository, ask it to read
+`Technical_Docs/Codex/CODEX_HANDOFF.md` before starting the task.
 
-## Repository layout - November 16, 2026
+Codex should check the current request and working tree before editing.
+Update sections 1–5 when project conventions change and section 6 when
+priorities or verified results change.
 
-- Application source, tests, and resources: `Development/src/`.
-- Development guides and dependencies: `Development/README.md`, `Development/USERGUIDE.md`, `Development/Project_Journal.md`, and `Development/requirements.txt`.
-- Module documentation: `Development/src/module_docs/`.
-- Development database, JSON/ads, backups, and logs: `Development/db/`, `Development/runtime_data/`, `Development/backups/`, and `Development/live_logs/`.
-- The virtual environment stays at repository-root `.venv/`.
-- Commands below that use `cd Development/src` start at the repository root. From that source folder, the Windows interpreter is `..\..\.venv\Scripts\python.exe`.
-- `Database_admin/` remains at the repository root and defaults to `Development/db/Anumani.db`.
-- Reorganisation checks: 219 Python files compile; runtime asset/path diagnostics pass; the live database passes read-only SQLite quick_check; moved runtime file hashes are unchanged.
-- Local checks ran 151 existing tests successfully. One receipt-formatting assertion also fails in an isolated copy of the original layout. Pytest-dependent tests remain unrun because pytest is not installed.
+## 1. Project overview
 
-## Current state — November 13, 2026
+SelvamPOS is a desktop point-of-sale application built with Python, PyQt5 and
+SQLite. Developers run it from source on Ubuntu and Windows. Customer releases
+use a Windows installer.
 
-- Primary development is now on the Ubuntu VM; retain Windows for UI validation, hardware integration tests and Windows release builds.
-- Ubuntu has its own repository-root `.venv` using **CPython 3.12.3, 64-bit**. The previously verified Windows baseline remains **CPython 3.12.10, 64-bit**; these environments do not have identical patch versions.
-- Dependencies were installed from `Development/requirements.txt`. The file specifies minimum versions, so future installations can resolve to different package versions.
-- Ubuntu prerequisites are `python3.12-venv` and `libxcb-xinerama0`. The latter provides `libxcb-xinerama.so.0`, required by Qt's XCB platform plugin.
-- Initial Ubuntu startup aborted because `libxcb-xinerama.so.0` was missing. The package is now installed, and the user reported reaching login. Full application and hardware testing has not been completed.
-- No application source or `Development/src/config.py` changes were needed for this environment setup.
-- Follow [Python Environment.md](../Environment/Python%20Environment.md) for canonical Ubuntu and Windows setup instructions. The [VM guide](../Virtual_Machines/POS_Development_VM_Guide.html) describes the workflow across both guests.
+## 2. Repository structure
 
-## Ubuntu verification and launch — November 13, 2026
+Paths are relative to the repository root.
 
-Verified locally:
+| Path | Purpose |
+|---|---|
+| `Development/src/` | Application code, tests, UI assets and module documentation. Start the application with `main.py`. |
+| `Development/db/` and `Development/runtime_data/` | Database and runtime inputs used during development and installer preparation. |
+| `Development/client_configs/` | Local customer configuration archives and Windows build history. |
+| `Database_admin/` | Database administration scripts. |
+| `Licensing/` | License issuer, keys and local registry. |
+| `Deployment/` | Build launcher, packaging scripts and installer definition. |
+| `Production/` | Generated build files, executable packages and customer installers. |
+| `Gitignored_Files_Backup/` | Tools for exporting and restoring private project files. |
+| `Technical_Docs/` | Architecture, requirements, environment and platform guides. |
 
-- Interpreter: `/home/sthiagar/Desktop/Projects/POS_Dev/.venv/bin/python`, Python 3.12.3.
-- pip and PyQt5 are installed inside that virtual environment.
-- `python -m pip check`: no broken requirements.
-- PyQt5 5.15.11; Qt 5.15.14.
-- Ubuntu packages `python3.12-venv` and `libxcb-xinerama0` are installed.
-- The configured database exists at `Development/db/Anumani.db`.
+## 3. Development environment
 
-From the repository root:
+**Windows is the primary development platform.** Use it for daily development,
+UI and hardware testing, and customer releases. **Ubuntu is secondary.** Use
+it to edit source, run compatible tests and compare UI behavior.
 
-```bash
-source .venv/bin/activate
-python --version
-python -m pip check
-cd Development/src
-python main.py
-```
+Each checkout needs its own local `.venv`. Follow the [Python environment guide](../Python_Environment/Python%20Environment.md)
+for setup. To run from source on Ubuntu, provide a working Qt desktop, the
+database, a trusted public key and a valid signed DEMO license. TRIAL and
+PERPETUAL activation require a Windows machine ID. See the [Linux guide](../Linux/README.md).
 
-In VS Code, select the repository's `.venv/bin/python` using **Python: Select Interpreter**. Each new terminal session needs activation, or commands must invoke the environment's interpreter directly.
+### 3.1. Build options
 
-The Qt platform-plugin failure logged at 3:31:59 PM on November 13 was the earlier startup failure. A later export timestamp does not indicate another failure; inspect individual entry timestamps before diagnosing a recurrence.
+Windows builds run natively on Windows. Linux builds run natively on compatible
+Linux systems. [PyInstaller](https://pyinstaller.org/en/stable/) packages for
+the platform running it. The existing SelvamPOS build scripts require Windows.
 
-## Previous Windows state — October 18, 2026
+- **Windows release** — Run the [build launcher](../../Deployment/README.md)
+  on Windows. From an Ubuntu host, use a Windows VM to run the same workflow.
+- **Experimental Linux build** — Run Linux PyInstaller in Ubuntu's virtual
+  environment with `Development/src/main.py` as the entry point. Create a
+  separate Linux build specification for assets, Qt plugins and runtime paths.
+  Test the bundle with a DEMO license. Customer deployment still requires
+  Linux licensing support, packaging and UI and hardware validation.
+- **Wine on Ubuntu** — [Wine](https://github.com/pyinstaller/pyinstaller/wiki/FAQ)
+  can run Windows Python and Windows PyInstaller to produce a Windows executable.
+  Wine is not configured here. The SelvamPOS launcher and Inno Setup workflow
+  remain unverified under Wine. Validate Windows releases on Windows.
 
-- Repository base commit: `755d234 feat(diagnostics): report products with missing cost prices`.
-- The verified source-development interpreter is **CPython 3.12.10, 64-bit**.
-- The local `.venv` was recreated with Python 3.12.10 and dependencies were installed from `Development/requirements.txt`.
-- The POS application now starts past the previous report-viewer syntax failure.
-- Documentation now identifies Python 3.12.10 and PyQt5 as the current source-development baseline. Older Tkinter/ttkbootstrap documents are marked as historical prototypes.
-- Repository-level documentation is organized under `Technical_Docs/`: architecture, environment, requirements, UI references, and setup/maintenance.
+## 4. Documentation references
 
-## Previous Windows changes
+| Task | Start here |
+|---|---|
+| Understand application workflows | [System documentation](../Architecture/SelvamPOS_System_Overview.md) and [technical overview](../Architecture/SelvamPOS_Technical_Overview.md) |
+| Change application behavior | [Development guide](../../Development/README.md) and [module documentation](../../Development/src/module_docs/) |
+| Maintain the database | [Database administration](../../Database_admin/DB_administration.md) |
+| Issue licenses or manage keys | [Licensing guide](../../Licensing/README.md) |
+| Prepare a customer release | [Deployment guide](../../Deployment/README.md) and [configuration archives](../../Development/client_configs/README.md) |
+| Install or upgrade SelvamPOS | [Production guide](../../Production/README.md) |
+| Set up another computer | [Private file backup and restoration](../../Gitignored_Files_Backup/README.md) |
 
-- No application source code was changed to resolve the startup error.
-- The former error at `Development/src/modules/menu/report_viewers.py:366` occurred because Python 3.11 cannot parse the nested f-string syntax used there. Python 3.12 can parse it.
-- `.venv/` is ignored by Git so the local environment is not accidentally committed.
-- `Technical_Docs/Environment/Python Environment.md` is the canonical environment setup reference.
-- Current system architecture and technical overview are in `Technical_Docs/Architecture/`.
-- Feature and module implementation references remain in `Development/src/module_docs/`.
+## 5. Working rules and precautions
 
-## Previously verified Windows commands and results
+- Review local changes before editing. Preserve user-created files, including
+  files in `Development/live_logs/`.
+- Check the customer ID, build mode and database filename in
+  `Development/src/config.py` before changing settings or running database tools.
+  Use a test database for operations that change data.
+- Keep virtual environments, private keys, passphrases, customer databases and
+  local archives out of Git. Check individual files in `Development/runtime_data/`
+  because some starter files are tracked.
+- Before distributing a release, test the source application and packaged
+  executable on Windows with the intended hardware.
 
-Run from the repository root:
+## 6. Current development status
 
-```powershell
-.\.venv\Scripts\python.exe --version
-.\.venv\Scripts\python.exe -m pip check
-```
+**Active handoff updated 17 December 2026**
 
-Verified results on October 18, 2026:
+- Documentation review is in progress. The Deployment, customer archive,
+  Production and Python environment guides have been revised.
+- The local Windows environment reports Python 3.12.10. `python -m pip check`
+  found no broken requirements. Application behavior and hardware were outside
+  the scope of this check.
 
-- Python 3.12.10.
-- No broken requirements.
-- All 179 Python files under `Development/src/` compiled successfully with Python 3.12.10.
+## 7. Historical notes
 
-Run the development application:
+Earlier sessions mentioned a receipt formatting test failure, differences in
+widget rendering between platforms, and deferred customer display and secondary
+monitor work. Their current status is unconfirmed. Revisit them only if relevant
+to the current request.
 
-```powershell
-cd Development/src
-..\..\.venv\Scripts\python.exe main.py
-```
-
-## Next task
-
-Complete Ubuntu source-application checks, including basic navigation and reports, then compare the same source revision on Windows. Startup success does not verify transactions or physical devices.
-
-Investigate the slight widget-rendering difference seen after recreating the environment. Obtain a screenshot and identify the affected widgets before changing code. Compare Windows display scaling, monitor resolution, PyQt5/Qt version, and stylesheet behavior.
-
-## Deferred work
-
-- Do not change `Development/src/config.py` yet.
-- Customer-display and secondary-monitor configuration remain deferred.
-- Do not build or deploy a new production package until the source application and a packaged build have been tested with the production hardware.
-
-## Local workspace notes
-
-- `.venv/` is local and must remain uncommitted.
-- `live_logs/` is runtime output. Preserve any user-created files there unless the task explicitly requires changing them.
+For the scope of device management, see the [project README](../../README.md).

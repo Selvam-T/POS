@@ -1,44 +1,44 @@
 # Production files and customer installation
 
-`Production/` contains the output created on the developer's build computer.
-For build preparation and the build launcher, see the
-[Deployment guide](../Deployment/README.md).
+Follow the [Deployment guide](../Deployment/README.md) to create the customer
+installer on the developer's Windows computer. The build launcher saves it as
+**`Production/release/SelvamPOS-Setup-<APP_VERSION>.exe`**.
 
-## Folder contents
+Share this single setup file with the customer. They can download it from
+Google Drive or copy it from a USB thumb drive, then follow the
+[installation and activation instructions in section 2](#2-install-on-the-customers-computer)
+on their Windows computer.
+
+## 1. Production folders
 
 | Folder | Contents |
 |---|---|
-| `build/` | Temporary PyInstaller work, cache, generated specification files and installer staging. |
-| `dist/SelvamPOS/` | Executable package: `SelvamPOS.exe`, its `_internal/` dependencies and build metadata. |
-| `release/` | The customer installer, named `SelvamPOS-Setup-<APP_VERSION>.exe`. |
+| `release/` | The versioned setup `.exe` to share with the customer. |
+| `dist/SelvamPOS/` | The application package. `SelvamPOS.exe` runs the application and requires the accompanying `_internal/` folder. This folder also contains build metadata. |
+| `build/` | Temporary PyInstaller files, cache, generated specifications and installer staging files. |
 
-Each output folder has a `.gitkeep` file to retain the empty folder in Git.
-Generated build files, executable packages and installers remain local and are
-excluded from Git.
+Git tracks a `.gitkeep` file in each folder so the folder structure is available
+on a new checkout. Generated files stay on the build computer.
 
-## Install on a customer computer
+## 2. Install on the customer's computer
 
-1. Create the customer installer using the
-   [Deployment build launcher](../Deployment/README.md#open-the-build-launcher).
-2. Copy `release/SelvamPOS-Setup-<APP_VERSION>.exe` to the customer's Windows
-   computer and run it. The installer requests administrator permission.
-3. Follow the setup prompts. The default installation is `C:\SelvamPOS` on the
-   system drive. A Start Menu shortcut is created; a desktop shortcut and launch
-   after setup are optional.
-4. Open SelvamPOS. If activation is required, the activation window displays the
-   machine ID. Obtain the appropriate signed license from the developer and
-   import it in that window. The user can then log in.
+1. Run `SelvamPOS-Setup-<APP_VERSION>.exe` and approve the Windows administrator prompt.
+2. Follow the setup prompts. The default location is `C:\SelvamPOS` on a computer
+   with Windows on drive C. Setup creates a Start Menu shortcut. You can also
+   create a desktop shortcut and launch SelvamPOS when setup finishes.
+3. Open SelvamPOS. If prompted to activate, send the displayed machine ID to
+   the developer. Import the signed license they provide in the activation
+   window, then log in.
 
-The setup file contains the application, a starter database, starter runtime
-files and the user guide. It does **not** contain an issued customer license.
-The developer's private signing key, license issuer and registry are not part
-of the customer installation. See the
-[licensing documentation](../Development/src/module_docs/licensing.md) for
+Setup includes the application, starter database, starter runtime files and
+user guide. The developer supplies the customer license separately. The private
+signing key, license issuer and registry stay on the developer's computer.
+See the [licensing guide](../Development/src/module_docs/licensing.md) for
 activation and license types.
 
-## Installed folders
+## 3. Installed folders
 
-At the default location, the installer creates:
+The default installation on drive C has the following layout.
 
 ```text
 C:\SelvamPOS\
@@ -51,23 +51,26 @@ C:\SelvamPOS\
 `-- USERGUIDE.md     User guide
 ```
 
-The license, database, runtime-data, log and backup folders are writable by
-standard Windows users. An imported license is saved as `license\license.lic`;
-the name of the file supplied for import can differ.
+Standard Windows users can write to the license, database, runtime data, log
+and backup folders. SelvamPOS saves the imported license as `license\license.lic`
+regardless of its original filename.
 
-## Upgrade and uninstall
+## 4. Upgrade an existing installation
 
-Before an upgrade, close SelvamPOS and back up the customer's database, license
-and other customer data. Run the new versioned installer on the customer
-computer and use the existing installation location.
+1. Close SelvamPOS and back up the database, license and other customer data.
+2. Check that the new build uses the existing database filename. A different
+   filename can cause SelvamPOS to open a different database. Plan any required
+   schema changes separately because setup does not migrate the database.
+3. Run the new setup file and select the existing installation folder.
 
-The installer replaces application files and the user guide. It preserves an
-existing database and existing runtime files with the same names, and adds
-starter files that are missing. It also preserves the license, logs and backups.
-If a new build uses a different database filename, the application may use a
-different database; check the configured filename before upgrading. Database
-schema migrations are not automatic.
+Setup replaces the application files and user guide. It keeps existing database
+and runtime files with matching names and adds missing starter files. It also
+preserves the license, logs and backups.
 
-Uninstall SelvamPOS through Windows **Settings → Apps → Installed apps**.
-Application files, the installed guide and shortcuts are removed; the database,
-runtime data, license, logs and backups are retained.
+## 5. Uninstall SelvamPOS
+
+In Windows, go to **Settings → Apps → Installed apps**, select **SelvamPOS**
+and choose **Uninstall**.
+
+Windows removes the application files, installed guide and shortcuts. The
+database, runtime data, license, logs and backups remain on the computer.

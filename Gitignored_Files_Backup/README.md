@@ -44,7 +44,7 @@ already on the thumbdrive; replace that external copy separately.
 | `Database_admin/data/imports/products.csv` | Product import/re-import input; not needed for daily POS use if products are already in the database. |
 | `Database_admin/data/reference/*.csv`, `*.xls`, `*.xlsx` | Manually maintained category lists and reference spreadsheets, not recreated by cloning. |
 | `Licensing/keys/{development,production}/<profile>-private.pem`, `<profile>-public.bin` | Matching signing key pairs; retain to keep issuing licenses with the existing identity. Not required merely to run POS. |
-| `Licensing/keys/passphrases.local.md` | Included if present; passphrases unlock encrypted private keys. |
+| `Licensing/keys/passphrases.md` | Included if present; passphrases unlock encrypted private keys. |
 | `Licensing/*.db` | Registry and alternative registries directly under Licensing; retain issuance history and license re-export records. |
 | `Licensing/Issued_licenses/**/*.lic` | Issued license copies, including subdirectories, for customer delivery/re-import. The registry can re-export recorded licenses. |
 
@@ -152,7 +152,7 @@ are needed for developer functions, not ordinary licensed POS operation.
 1. Clone the matching Git revision, recreate `.venv`, and run
    `python -m pip install -r requirements.txt` from the project root. This installs
    application/build dependencies and test/exploration packages. Follow the
-   [environment guide](../Technical_Docs/Environment/Python%20Environment.md),
+   [environment guide](../Technical_Docs/Python_Environment/Python%20Environment.md),
    [Linux guide](../Technical_Docs/Linux/README.md), or
    [Windows build guide](../Deployment/README.md) for platform setup.
 2. Copy the project-relative directories **inside** `POS_dev-private` into the
